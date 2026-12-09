@@ -222,10 +222,11 @@ const failed=()=>true; /* this tracker holds failed calls only */
 const tr=(r,k)=>r.trust?.[k]?.r||'';
 const ruleType=r=>{const a=(r.actions||'')+' '+(r.escalatedTo||'');
  if(tr(r,'U')==='No')return'Wrong fix';
+ if(tr(r,'R')==='No'&&tr(r,'T')!=='Yes')return'Tone';
  if(r.escalatedTo||/(finance|engineer|team|pass(ed)? (it )?to|in touch|transfer|escalat)/i.test(a)){if(tr(r,'T')!=='Yes')return'Handoff'}
  if(/(will|within|by|should|hours?|days?|next (bill|cycle|week)|promis)/i.test(r.actions||'')&&tr(r,'S')!=='Yes'&&(r.secondReason||r.nextRef))return'Broken promise';
  if(tr(r,'R')==='No'||/angry|hung|rude|not listening/i.test(r.endTone||''))return'Tone';
- if(tr(r,'U')==='Partial')return'Wrong fix';return'Unresolved'};
+ return'Unresolved'};
 const ftype=r=>FTYPES.includes(r.ai?.failureType)?r.ai.failureType:ruleType(r);
 const OWNER_OF={'Wrong fix':'Agent','Tone':'Agent','Broken promise':'Agent','Handoff':'Process','Unresolved':'Process'};
 const owner=r=>r.ai?.owner||OWNER_OF[ftype(r)];
@@ -271,7 +272,7 @@ function parseGrid(grid,dayFirst,src){
    else if(k==='csat'){const x=csatV(v);if(x)r.csat=x;else issues.push(`Row ${r._row}: unknown CSAT “${v}”`)}
    else if(k==='risk'){const x=riskV(v);if(x)r.risk=x}
    else if(k==='resolved'){const x=yn(v);if(x)r.resolved=x==='Partial'?'No':x}
-   else if(k==='daysBetween')r.daysBetween=Number(v)||null;else r[k]=v});
+   else if(k==='daysBetween'){const d=Number(v);r.daysBetween=isNaN(d)?null:d}else r[k]=v});
   return r}).filter(r=>Object.keys(r).length>5&&!/^example/i.test(r.callRef||''));
  return{rows,cols:keys.filter(Boolean),issues}}
 function parseTranscripts(txt,src){
