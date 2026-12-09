@@ -48,6 +48,6 @@ Calls are saved **in the browser on the device you use**. Nothing is stored on t
 
 ## Excel template
 
-One row per failed call. Required columns: Date, Call ID / Ref, First Call Reason, the five TRUST pillars (Yes / Partial / No), Customer Reaction / End Tone, and Agent Actions & Promises Made. All other columns are optional. The "How to fill" sheet inside the template explains each column.
+One row per failed call. Required columns: Date, Call ID / Ref, First Call Reason, Customer Reaction / End Tone, and Agent Actions & Promises Made. The five TRUST pillars (Yes / Partial / No) can be rated in the sheet or left blank for Claude to rate from the call record; the dashboard calculates the TRUST score. "What Would Have Been Better (Your View)" is shown next to Claude's own analysis and advice. "Transferred To" records the team the call went to. All other columns are optional. The "How to fill" sheet inside the template explains each column.
 
 Call records: upload `.txt`, `.vtt` or `.srt` transcripts, either one file per call or several calls in one file separated by a line of `---`. Start each call with `Call ID: …` so it matches its sheet row. Audio files can't be read; export the transcript from your phone system instead.
