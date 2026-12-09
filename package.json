@@ -1,0 +1,6 @@
+{
+  "name": "call-qa-tracker",
+  "private": true,
+  "type": "module",
+  "description": "Call QA Tracker: failed-call analysis with the TRUST framework"
+}

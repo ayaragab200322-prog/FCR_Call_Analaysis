@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Call QA Tracker</title>
+<meta name="claude:search" content="A call quality-assurance dashboard for failed support calls. It takes an Excel sheet of failed calls, call records (transcripts), or both, scores each call on the TRUST framework and explains why it failed. It shows call-back rates, failure types, which pillar broke, customer reactions, a first-reason to second-call flow, fix cards, per-call notes and recommendations, and an ask-your-data box, with Excel and CSV export. Looks like a clean QA scorecard with a red header band, animated charts and a light/dark switch.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm, exact QA desk tool you open every day; findings first, then evidence, then each call.
+   IDEA: a QA failure report: a red findings band on top, a case file for every call underneath.
+   PICTURE: called-back ring, failure bars, pillar bars and the reason-flow diagram, drawn from the data.
+   COLOUR and TYPE: telecom red #e60000 band, near-black ink, neutral greys; owner colours blue/orange/violet (validated); Outfit 600 + Inter.
+   LAYOUT: red band with figures and theme switch → section links → add data → why calls failed → reason flow → fix cards → ask → calls. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141416);--ink:light-dark(#1d1d1f,#f2f2f4);--mute:light-dark(#5f6168,#a9abb4);--red:light-dark(#e60000,#c80000);--redt:light-dark(#e60000,#ff6b6b);--redd:light-dark(#fdecec,#3a1719);--sky:var(--red);--skyd:light-dark(#efeff2,#2b2b31);--line:light-dark(#e5e5ea,#2e2e35);--card:light-dark(#f7f7f9,#1c1c21);--or:#ff3b3b;--ord:light-dark(#fde5e5,#45191b);--mid:light-dark(#fff3c4,#3d3410);--ok:light-dark(#d9f0e2,#123524);--okt:light-dark(#11663a,#8fe0b1);--o1:light-dark(#2a78b8,#4a9ad6);--o2:light-dark(#e0661a,#e8772a);--o3:light-dark(#7a5cc0,#9a7fdc);--o0:light-dark(#9aa3ad,#5d626c);--kb:light-dark(#ffffff,rgba(10,10,12,.42));--kt:light-dark(#1d1d1f,#ffffff);--km:light-dark(#5f6168,#f3caca);--kbar:light-dark(#e60000,#ff9a9a);--ktrack:light-dark(#00000014,#ffffff26);--shc:light-dark(rgba(16,24,40,.07),rgba(0,0,0,.5));--shc2:light-dark(rgba(16,24,40,.13),rgba(0,0,0,.6));--shadow:0 1px 2px var(--shc),0 6px 18px var(--shc);--lift:0 2px 4px var(--shc),0 16px 36px var(--shc2)}
+:root[data-theme=light]{color-scheme:light!important}:root[data-theme=dark]{color-scheme:dark!important}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500}
+button{transition:background .15s,border-color .15s,transform .1s,box-shadow .15s}button:not(:disabled):active{transform:scale(.97)}button:not(:disabled):hover{border-color:var(--mute)}
+button.pri{background:var(--red);color:#fff;border-color:var(--red)}button.pri:not(:disabled):hover{box-shadow:0 6px 16px rgba(230,0,0,.28);border-color:var(--red)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--redt);outline-offset:2px}
+.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--red);color:#fff;position:relative;overflow:hidden;isolation:isolate}
+.top::before,.top::after{content:"";position:absolute;border-radius:50%;z-index:-1;background:rgba(255,255,255,.09)}
+.top::before{width:520px;height:520px;right:-140px;top:-260px}.top::after{width:300px;height:300px;right:220px;bottom:-210px;background:rgba(0,0,0,.08)}
+@media (prefers-reduced-motion:no-preference){.top::before{animation:drift 14s ease-in-out infinite alternate}}
+@keyframes drift{to{transform:translate(-40px,30px) scale(1.06)}}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:10px;font:600 15px/1 Outfit,sans-serif;letter-spacing:.2px}
+.brand i{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.18)}
+.theme{display:inline-flex;background:rgba(0,0,0,.18);border-radius:999px;padding:3px;gap:2px}
+.theme button{min-height:36px;border:0;border-radius:999px;background:transparent;color:#fff;padding:0 12px;display:flex;align-items:center;gap:6px;font-size:14px}
+.theme button[aria-pressed=true]{background:#fff;color:#1d1d1f}
+.top h1{font-size:clamp(28px,4vw,44px);max-width:30ch;color:#fff}
+.top .sub{margin:10px 0 0;max-width:70ch;opacity:.92}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:22px}
+.kpi{background:var(--kb);color:var(--kt);border-radius:16px;padding:14px 16px;box-shadow:0 2px 10px rgba(0,0,0,.08);transition:transform .2s}
+.kpi:hover{transform:translateY(-2px)}
+.kpi b{display:block;font:600 clamp(22px,2.6vw,30px)/1.1 Outfit,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--km)}.kpi.hot b{color:var(--kbar)}
+.pillars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:10px;background:var(--kb);color:var(--kt);border-radius:16px;padding:14px 16px}
+.pl{font-size:13px;color:var(--km)}.pl .tr{height:8px;border-radius:4px;background:var(--ktrack);margin-top:6px;overflow:hidden}.pl .tr i{display:block;height:100%;background:var(--kbar);border-radius:4px}
+.pl strong{color:var(--kt);font-size:15px}
+.nav{display:flex;gap:4px;overflow-x:auto;padding:8px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+.nav{backdrop-filter:saturate(1.4) blur(8px);background:color-mix(in srgb,var(--bg) 88%,transparent)}
+.nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:999px;font-size:14px;font-weight:500;transition:background .15s,color .15s}.nav a:hover{background:var(--redd);color:var(--redt)}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:5}}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.kpis,.pillars{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div id="app">
+<header class="band top"><div class="wrap"><h1>Call QA Tracker</h1><p class="sub">Loading your calls…</p></div></header>
+</div>
+
+<style>
+.sec-h{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+.sec-h h2{font-size:clamp(24px,3vw,32px)}.sec-h p{margin:4px 0 0;color:var(--mute);max-width:70ch}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tabs{background:var(--card);padding:4px;border-radius:12px;display:inline-flex}.tabs button{border:0;background:transparent}
+.form{max-width:900px;display:grid;gap:20px}.fsec{display:grid;gap:12px}.fsec h3{font-size:18px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
+label input,label select,label textarea,.ta{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);min-height:44px;width:100%;color:var(--ink)}
+textarea{min-height:76px;resize:vertical}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;background:var(--card);border-radius:12px}
+.pr b{display:block}.pr small{color:var(--mute);font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.seg button{border:0;border-radius:0;min-width:84px;border-inline-start:1px solid var(--line)}.seg button:first-child{border-inline-start:0}
+.seg button[aria-checked=true].s-Yes,.seg button[aria-checked=true].s-Satisfied,.seg button[aria-checked=true].s-Low{background:var(--okt);color:var(--bg)}
+.seg button[aria-checked=true].s-Partial,.seg button[aria-checked=true].s-Neutral,.seg button[aria-checked=true].s-Medium{background:#e0b400;color:#10223a}
+.seg button[aria-checked=true].s-No,.seg button[aria-checked=true].s-Dissatisfied,.seg button[aria-checked=true].s-High{background:var(--or);color:#10223a}
+.quick{display:flex;flex-wrap:wrap;gap:6px}.quick button{min-height:36px;font-size:14px;border-radius:999px;padding:0 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.msg{font-size:14px;padding:10px 14px;border-radius:10px;background:var(--card);margin-top:12px}.msg.err{background:var(--ord)}
+.drop{display:grid;place-items:center;text-align:center;gap:6px;padding:36px 20px;border:2px dashed var(--red);border-radius:16px;background:var(--redd);transition:transform .2s,background .2s;cursor:pointer;color:var(--ink);position:relative}
+.drop.on{border-style:solid;transform:scale(1.01)}.drop:hover{transform:translateY(-1px)}.drop .ico{width:44px;height:44px;border-radius:12px;background:var(--red);color:#fff;display:grid;place-items:center;margin-bottom:4px}.drop span{font-size:14px;color:var(--mute)}.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop:focus-within{outline:3px solid var(--redt);outline-offset:2px}
+.ck{display:flex!important;align-items:center;gap:8px;font-size:15px;color:var(--ink)!important}.ck input{width:20px;min-height:20px}
+.stage{border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px}
+.issues{margin:0;padding-inline-start:20px;font-size:14px;max-height:180px;overflow:auto}
+.prog{height:8px;border-radius:4px;background:var(--skyd);overflow:hidden}.prog i{display:block;height:100%;background:var(--sky)}
+@media(max-width:640px){.g3,.g2{grid-template-columns:1fr}.pr{grid-template-columns:1fr}.seg{width:100%}.seg button{flex:1;min-width:0}}
+</style>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+.box{border:1px solid var(--line);border-radius:16px;padding:18px;background:var(--bg)}
+.box h3{font-size:18px;margin-bottom:4px}.box .cap{font-size:13px;color:var(--mute);margin:0 0 12px}
+.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+@media(max-width:900px){.c4,.c5,.c6,.c7,.c8{grid-column:span 12}}
+.ringw{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.ringw svg{flex:none}.ringw ul{list-style:none;margin:0;padding:0;font-size:14px;display:grid;gap:6px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px;vertical-align:middle}
+.hb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:14px;margin-bottom:10px;cursor:default}
+.hb .t{height:10px;border-radius:5px;background:var(--skyd);grid-column:1/-1;overflow:hidden}.hb .t i{display:block;height:100%;border-radius:5px}
+.hb b{font-variant-numeric:tabular-nums}
+.stack{display:flex;height:22px;border-radius:6px;overflow:hidden;gap:2px;margin:6px 0 10px}.stack i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute)}
+.fig{position:relative;width:100%}
+.heat{border-collapse:separate;border-spacing:3px;width:100%;font-size:13px}
+.heat th{font-weight:600;text-align:center;padding:6px 4px;color:var(--mute);font-size:12px}.heat th:first-child{text-align:left}
+.heat td{text-align:center;padding:8px 4px;border-radius:6px;font-variant-numeric:tabular-nums;font-weight:500}.heat td:first-child{text-align:left;background:none;font-weight:500;white-space:nowrap}
+.scale{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);margin-top:8px}.scale i{display:block;width:120px;height:8px;border-radius:4px;background:linear-gradient(90deg,rgba(var(--heat),.06),rgba(var(--heat),.85))}
+</style>
+
+<style>
+table.t{border-collapse:collapse;width:100%;font-size:14px}
+table.t th{text-align:left;font-weight:600;font-size:13px;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--card)}
+table.t td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.p{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.Yes,.Low,.Satisfied,.Kept,.ok{background:var(--ok);color:var(--okt)}.Partial,.Medium,.Neutral,.Open,.Due{background:var(--mid)}
+.No,.High,.Dissatisfied,.Broken,.bad{background:var(--ord);color:light-dark(#9a3d00,#ffb07a)}.Passed{background:var(--card);color:var(--mute);border:1px solid var(--line)}
+.ai{background:var(--card);border-radius:16px;padding:20px}.ai ul{margin:6px 0 14px;padding-inline-start:20px}.ai h3{font-size:20px;margin-bottom:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.fix{border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:8px;align-content:start}
+.fix h3{font-size:18px}.fix q{display:block;font-style:italic;background:var(--card);border-radius:10px;padding:10px 12px;quotes:none}
+.fix ul{margin:0;padding-inline-start:18px;font-size:14px}
+.ask{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.answer{white-space:pre-wrap;background:var(--card);border-radius:14px;padding:16px;margin-top:12px;max-width:80ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:0 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border-radius:999px;min-height:40px}.chip[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.search{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);min-height:44px;width:220px;color:var(--ink)}
+.calls{display:grid;gap:10px}
+.callc{border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;cursor:pointer;background:var(--bg);text-align:left;font-weight:400;min-height:0}
+.callc{transition:transform .18s,box-shadow .18s,border-color .18s}.callc:hover{border-color:var(--red);transform:translateY(-2px);box-shadow:var(--lift)}.callc.sel{border-color:var(--red);box-shadow:var(--lift)}
+.callc .meta{font-size:13px;color:var(--mute)}.callc .sc{font:600 22px/1 Outfit,sans-serif;text-align:right}
+.callc .tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.det{border:1px solid var(--line);border-radius:16px;padding:clamp(16px,3vw,28px);background:var(--card);margin-top:14px}
+.det h2{font-size:clamp(22px,3vw,30px)}.det h3{font-size:17px;margin:18px 0 8px}.det p{margin:4px 0;max-width:78ch}
+.notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.note{background:var(--bg);border-radius:12px;padding:14px;border:1px solid var(--line)}.note b{display:block;margin-bottom:4px}
+.audit{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.audit li{display:grid;grid-template-columns:140px 76px minmax(0,1fr);gap:10px;align-items:start;padding:8px 12px;background:var(--bg);border-radius:10px;font-size:14px}
+
+.box{box-shadow:var(--shadow);transition:box-shadow .2s}.box:hover{box-shadow:var(--lift)}
+.p{transition:transform .15s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes ringin{from{stroke-dasharray:0 400}}
+@keyframes fadein{from{opacity:0}}
+.top h1,.top .sub{animation:rise .6s cubic-bezier(.2,.7,.2,1) both}.top .sub{animation-delay:.08s}
+.kpi,.pillars{animation:rise .55s cubic-bezier(.2,.7,.2,1) both}
+.kpi:nth-child(2){animation-delay:.05s}.kpi:nth-child(3){animation-delay:.1s}.kpi:nth-child(4){animation-delay:.15s}.kpi:nth-child(5){animation-delay:.2s}.kpi:nth-child(6){animation-delay:.25s}.pillars{animation-delay:.3s}
+.box,.fix,.ai,.stage,.det,.msg,.answer{animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+.grid>.box:nth-child(2){animation-delay:.06s}.grid>.box:nth-child(3){animation-delay:.12s}.grid>.box:nth-child(4){animation-delay:.18s}.grid>.box:nth-child(5){animation-delay:.24s}
+.callc{animation:rise .45s cubic-bezier(.2,.7,.2,1) both}
+.hb .t i,.pl .tr i,.stack i,.prog i{transform-origin:left;animation:grow .9s cubic-bezier(.2,.7,.2,1) both;animation-delay:.2s}
+.ring-arc{animation:ringin 1.1s cubic-bezier(.2,.7,.2,1) both;animation-delay:.15s}
+.fig path{animation:fadein .9s ease both;animation-delay:.2s}
+.ai h3{color:var(--redt)}.fix{box-shadow:var(--shadow);transition:transform .2s,box-shadow .2s}.fix:hover{transform:translateY(-3px);box-shadow:var(--lift)}
+.fix q{border-inline-start:0}
+
+.box,.callc,.note,.stage{border-color:color-mix(in srgb,var(--line) 75%,transparent);border-radius:18px;box-shadow:var(--shadow)}
+.callc{box-shadow:var(--shadow)}.det{box-shadow:var(--shadow);border-radius:20px}
+.fhead{background:var(--redd);border-radius:20px;padding:22px 24px;display:grid;gap:6px;animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+.fhead h3{font-size:clamp(20px,2.4vw,26px);line-height:1.25;max-width:60ch}
+.lbl{display:block;font-size:13px;font-weight:600;color:var(--mute)}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.fcard{background:var(--bg);border:1px solid color-mix(in srgb,var(--line) 75%,transparent);border-radius:18px;padding:18px 20px;box-shadow:var(--shadow);transition:transform .2s,box-shadow .2s;animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+.fcard:hover{transform:translateY(-2px);box-shadow:var(--lift)}.fcard:nth-child(2){animation-delay:.06s}.fcard:nth-child(3){animation-delay:.12s}.fcard:nth-child(4){animation-delay:.18s}
+.fct{display:flex;align-items:center;gap:10px;margin-bottom:12px}.fct h4{margin:0;font:600 17px/1.2 Outfit,sans-serif}
+.fic{flex:none;width:34px;height:34px;border-radius:10px;background:var(--redd);color:var(--redt);display:grid;place-items:center}
+.cnt{margin-inline-start:auto;font-size:12px;font-weight:600;color:var(--mute);background:var(--card);border-radius:999px;padding:2px 9px}
+.fl{list-style:none;margin:0;padding:0}.fl li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.5}.fl li:first-child{border-top:0;padding-top:2px}
+.n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font:600 12px/24px Inter,sans-serif;text-align:center}
+.dotm{flex:none;width:8px;height:8px;border-radius:50%;background:var(--redt);margin:8px 8px 0}
+.more{min-height:36px;margin-top:6px;font-size:14px;border-radius:999px;padding:0 14px}
+.fixtabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}.fixtabs button{border-radius:999px;min-height:40px}.fixtabs button[aria-selected=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.fixc{border:1px solid color-mix(in srgb,var(--line) 75%,transparent);border-radius:20px;padding:24px;box-shadow:var(--shadow);background:var(--bg);animation:rise .35s cubic-bezier(.2,.7,.2,1) both}
+.fixh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}.fixh h3{font-size:22px}
+.fixb{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px}.fixb .lbl{margin-bottom:8px}
+.fixc q{display:block;font-size:17px;line-height:1.55;background:var(--redd);border-radius:14px;padding:16px 18px;quotes:none}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:12px}.steps li{display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.45}
+.faq{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}.faq summary{cursor:pointer;font-weight:500;min-height:32px;color:var(--redt)}.faq p{margin:6px 0 0;max-width:75ch}
+@media(max-width:760px){.fgrid,.fixb{grid-template-columns:1fr}}
+.btnlike{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500;font-size:16px;color:var(--ink);text-decoration:none;position:relative}.btnlike:hover{border-color:var(--mute)}.btnlike input{position:absolute;width:1px;height:1px;opacity:0}.btnlike:focus-within{outline:3px solid var(--redt);outline-offset:2px}
+pre.tr{white-space:pre-wrap;font:14px/1.6 Inter,sans-serif;background:var(--bg);border-radius:10px;padding:12px;max-height:360px;overflow:auto}
+@media(max-width:700px){.notes{grid-template-columns:1fr}.audit li{grid-template-columns:1fr}.search{width:100%}.ask{grid-template-columns:1fr}}
+</style>
+
+<script type="application/json" id="demo-data">{"calls": [{"id": "demo-vq-1001", "createdAt": 1796840000000, "source": "Demo Failed Calls.xlsx + Demo Call Records.txt", "date": "2026-11-30", "callRef": "VQ-1001", "customerId": "CU-5101", "firstReason": "Broadband down, no internet", "secondReason": "Still no engineer contact, broadband still down", "prevDate": "", "daysBetween": 3, "csat": "Neutral", "endTone": "Unsure", "actions": "Ran a line test, found a fault at the exchange side, raised an engineer ticket. Said the engineer team 'will be in touch'.", "better": "Book the engineer slot during the call, give the date, and offer a 4G backup hub while the line is down.", "escalatedTo": "Field engineering", "transcript": "Agent: Thanks for calling customer services, this is Priya. How can I help?\nCustomer: My broadband's been down since last night. No internet at all, the router light is red.\nAgent: Sorry to hear that. Can I take your account number?\nCustomer: It's 5101.\nAgent: Thanks. I'll run a line test now... Okay, there's a fault showing on the line outside your home.\nCustomer: So what happens now? I work from home.\nAgent: I've raised a ticket with our engineering team. They'll be in touch with you.\nCustomer: When? Today?\nAgent: I can't see their schedule, but they're usually quick.\nCustomer: Usually quick... okay. And I just wait?\nAgent: Yes, they'll call you to arrange it. Anything else I can help with?\nCustomer: I suppose not. Thanks.\n\n[Second call, 2026-12-03]\nAgent: Customer services, you're speaking with Tom.\nCustomer: I called on Sunday about my broadband. Nobody has contacted me and I still have no internet.\nAgent: I'm really sorry, I can see your call on Sunday and the ticket. You shouldn't have had to chase this.\nCustomer: I've been using my phone hotspot for three days.\nAgent: Let me fix that now. I'm booking the engineer directly: the earliest slot is this Friday, 5 December, between 8am and 1pm. Does that work?\nCustomer: Yes, Friday works.\nAgent: Booked. You'll get an SMS confirmation in a minute. I'm also sending you a 4G backup hub, it'll arrive tomorrow, so you can work until Friday.\nCustomer: Oh, that helps a lot.\nAgent: And I've added three days' credit for the time you've been without service. If the engineer doesn't arrive by 1pm Friday, call us and quote reference VQ-1002 and we'll escalate same day.\nCustomer: Thank you, that's much better.", "risk": "", "trust": {"T": {"r": "Partial", "why": "Raised the ticket but handed the next step to engineering ('they'll be in touch')."}, "R": {"r": "Partial", "why": "Said sorry and stayed polite, but didn't respond to 'I work from home'."}, "U": {"r": "Yes", "why": "Ran a line test and confirmed the fault."}, "S": {"r": "No", "why": "No date or time window; 'usually quick' is not an expectation."}, "F": {"r": "No", "why": "No backup offered for a home worker, no reference or what to do if nobody calls."}}, "ai": {"category": "Broadband fault", "failed": true, "failureType": "Handoff", "rootCause": "Engineer ticket raised with no booked slot, owner or date; customer left to wait.", "preventable": "Yes", "owner": "Process", "risk": "High", "riskWhy": "No date given for a no-service fault, customer works from home and ended unsure.", "promises": [{"text": "Engineering team will contact the customer to arrange a visit", "due": ""}], "summary": "Broadband down; agent found a line fault and raised an engineer ticket. No visit booked and no timeline given.", "sentiment": "Worried → Unsure", "note": "First call: correct diagnosis but the case was handed off with no booked visit and no date. The customer was left to chase.", "linkNote": "The repeat came from the first call's open-ended handoff: no slot booked, no date, so the customer had to chase after 3 days.", "recommendation": "For no-service faults, book the engineer slot during the call, read out the date and send it by SMS. Offer a 4G backup hub to anyone working from home.", "returnReason": "Promise not kept", "reason": "Broadband down, no internet", "at": "2026-12-10T00:30:00Z"}}, {"id": "demo-vq-1003", "createdAt": 1796840000001, "source": "Demo Failed Calls.xlsx + Demo Call Records.txt", "date": "2026-12-01", "callRef": "VQ-1003", "customerId": "CU-5102", "firstReason": "Unexpected roaming charges on bill (64 pounds)", "secondReason": "Credit not on current bill, direct debit about to take full amount", "prevDate": "", "daysBetween": 5, "csat": "Satisfied", "endTone": "Thankful", "actions": "Explained roaming add-on had not been active, applied a 64 pound credit and said it would show in 24-48 hours.", "better": "Say exactly where the credit appears (next bill) and check the direct debit date before closing.", "escalatedTo": "", "transcript": "Agent: Hello, customer services, Amira speaking.\nCustomer: My bill is 64 pounds higher than usual. It says roaming. I thought I had roaming included.\nAgent: Let me look... I can see you were in France for four days. Your roaming add-on wasn't active on the account, so it charged daily rates.\nCustomer: Nobody told me it wasn't active.\nAgent: I understand. As a one-off I can credit the full 64 pounds.\nCustomer: Great. When will I see it?\nAgent: It'll show on your account in 24 to 48 hours.\nCustomer: Brilliant, thank you so much.\n\n[Second call, 2026-12-06]\nAgent: Customer services, Ben speaking.\nCustomer: I was promised a 64 pound credit on Monday. My direct debit goes out on Monday for the full amount and there's no credit on the bill.\nAgent: The credit is applied, it'll show on your next bill.\nCustomer: I was told 24 to 48 hours. Nobody said next bill.\nAgent: That's how credits work, they go on the next bill.\nCustomer: So I pay 64 pounds I shouldn't, and wait a month?\nAgent: The direct debit is already scheduled, there's nothing I can do about that.\nCustomer: That's ridiculous. Your colleague told me something different.\nAgent: I can only go by the system. Is there anything else?\nCustomer: No. I'll be looking at other providers.", "risk": "", "trust": {"T": {"r": "Yes", "why": "Credited the full amount without blaming the customer."}, "R": {"r": "Partial", "why": "Acknowledged but didn't really empathise with not being told."}, "U": {"r": "Yes", "why": "Found the inactive add-on as the root cause."}, "S": {"r": "Partial", "why": "Gave a timeline that was wrong: credit appears on the next bill."}, "F": {"r": "No", "why": "Didn't check the direct debit date or activate the add-on for future trips."}}, "ai": {"category": "Billing & credits", "failed": true, "failureType": "Broken promise", "rootCause": "Wrong timeline: credit said to show in 24-48 hours, but it lands on the next bill.", "preventable": "Yes", "owner": "Agent", "risk": "High", "riskWhy": "Promise with a timeline that the billing process cannot meet; direct debit date not checked.", "promises": [{"text": "64 pound credit will show in 24-48 hours", "due": "2026-12-03"}], "summary": "Roaming charges because the add-on wasn't active. Agent credited 64 pounds and said it would show in 24-48 hours.", "sentiment": "Annoyed → Thankful", "note": "First call: the customer left happy, but on a wrong promise. That wrong timeline caused the repeat call.", "linkNote": "The first call promised the credit in 24-48 hours; it was on the next bill, so the customer saw the full direct debit and called back.", "recommendation": "Agents must state where a credit will appear (next bill vs immediate) and check the direct debit date; if the DD is close, reduce it or refund instead.", "returnReason": "Promise not kept", "reason": "Unexpected roaming charges on bill (64 pounds)", "at": "2026-12-10T00:30:00Z"}}, {"id": "demo-vq-1007", "createdAt": 1796840000002, "source": "Demo Failed Calls.xlsx + Demo Call Records.txt", "date": "2026-11-28", "callRef": "VQ-1007", "customerId": "CU-5105", "firstReason": "Refund of overpayment after cancelling broadband", "secondReason": "Refund still not received after a week", "prevDate": "", "daysBetween": 7, "csat": "Neutral", "endTone": "Frustrated", "actions": "Confirmed a 38 pound overpayment, said the finance team handles refunds and it takes some time.", "better": "Raise the refund on the call, give the exact processing time and the date to expect it, and send it in writing.", "escalatedTo": "Finance", "transcript": "Agent: Customer services, Jake speaking.\nCustomer: I cancelled my broadband last month and I've been charged after that. I want my money back.\nAgent: Let me see... yes, there's a 38 pound overpayment on the closed account.\nCustomer: So you'll refund it?\nAgent: Refunds are done by our finance team, not us. I'll pass it to them.\nCustomer: How long does that take?\nAgent: It can take a while, finance has its own process.\nCustomer: A while? A week? A month?\nAgent: I can't say, it's down to them.\nCustomer: Right. Fine.\n\n[Second call, 2026-12-05]\nAgent: Customer services, Sara speaking.\nCustomer: I called a week ago about a 38 pound refund. Nothing has arrived.\nAgent: I can see the note. It's with finance.\nCustomer: I know it's with finance. When will I get it?\nAgent: I don't have visibility of their queue.\nCustomer: Can you chase it? Escalate it?\nAgent: I can't escalate finance cases, I'm afraid.\nCustomer: So nobody can tell me anything. This is the second time I've called.\nAgent: I understand, it should come through.\nCustomer: Forget it. [call ended by customer]", "risk": "", "trust": {"T": {"r": "No", "why": "'Refunds are done by finance, not us': pushed ownership away."}, "R": {"r": "Partial", "why": "Didn't acknowledge the customer being charged after cancelling."}, "U": {"r": "Yes", "why": "Confirmed the overpayment amount."}, "S": {"r": "No", "why": "'It can take a while': no timeline at all."}, "F": {"r": "No", "why": "No reference, no written confirmation, no date to call back."}}, "ai": {"category": "Refunds", "failed": true, "failureType": "Handoff", "rootCause": "Refund passed to finance with no timeline, no reference and no owner.", "preventable": "Yes", "owner": "Process", "risk": "High", "riskWhy": "Money owed, no date, frustrated customer.", "promises": [{"text": "Finance team will process the 38 pound refund", "due": ""}], "summary": "Overpayment of 38 pounds after cancellation; agent passed it to finance with no timeline.", "sentiment": "Annoyed → Frustrated", "note": "First call: the agent confirmed the money was owed and then handed it away with no timeline. A repeat call was almost certain.", "linkNote": "The first call gave no refund timeline and no owner, so the customer called back after a week to find it still with finance.", "recommendation": "Give agents the refund SLA (e.g. 5 working days) and a reference to quote; confirm the refund date by SMS or email.", "returnReason": "Issue still not fixed", "reason": "Refund of overpayment after cancelling broadband", "at": "2026-12-10T00:30:00Z"}}, {"id": "demo-vq-1009", "createdAt": 1796840000003, "source": "Demo Failed Calls.xlsx + Demo Call Records.txt", "date": "2026-12-03", "callRef": "VQ-1009", "customerId": "CU-5106", "firstReason": "No signal after SIM swap", "secondReason": "Still no signal, new SIM never activated", "prevDate": "", "daysBetween": 1, "csat": "Neutral", "endTone": "Unsure", "actions": "Walked the customer through a network settings reset and a restart; said it should work after the restart.", "better": "Check the SIM activation status in the system first; confirm signal before ending the call.", "escalatedTo": "", "transcript": "Agent: Customer services, Kim speaking.\nCustomer: I put my new SIM in this morning and I've got no signal at all.\nAgent: Okay, let's check your phone settings. Go to Settings, General, Reset, Reset Network Settings.\nCustomer: Done. Still nothing.\nAgent: Now turn the phone off and on again. It can take a little while to register.\nCustomer: It's restarting... still says No Service.\nAgent: Give it an hour or so after the restart, it should pick up.\nCustomer: Are you sure? The old SIM worked fine.\nAgent: Yes, it should be fine after a while.\nCustomer: Okay, I'll wait I suppose.\n\n[Second call, 2026-12-04]\nAgent: Customer services, Daniel speaking.\nCustomer: I called yesterday, my new SIM still has no signal. I've been without a phone for a day.\nAgent: I'm sorry, let me look properly at the SIM itself... I can see the swap request never completed, so the new SIM isn't active yet. That's why the reset didn't help.\nCustomer: So it wasn't my phone.\nAgent: No, it's on our side. I'm activating it now. Can you restart the phone while I hold?\nCustomer: Restarting... I've got four bars!\nAgent: Great. Can you make a quick test call or send a text? ... You're all working. I've added a day's credit for the trouble.\nCustomer: Thank you, that's a relief.", "risk": "", "trust": {"T": {"r": "Yes", "why": "Tried to help himself."}, "R": {"r": "Yes", "why": "Patient and polite."}, "U": {"r": "No", "why": "Assumed a handset fault; didn't check SIM activation."}, "S": {"r": "Partial", "why": "'Give it an hour' with no plan if it doesn't work."}, "F": {"r": "No", "why": "Didn't confirm signal before ending or give a fallback."}}, "ai": {"category": "SIM & network", "failed": true, "failureType": "Wrong fix", "rootCause": "Agent troubleshot the handset; the real cause was an incomplete SIM swap.", "preventable": "Yes", "owner": "Agent", "risk": "High", "riskWhy": "Problem not fixed and the customer was told to wait; no signal means no phone.", "promises": [{"text": "Signal should return within an hour of restarting", "due": "2026-12-03"}], "summary": "No signal after SIM swap; agent did a network reset and told the customer to wait.", "sentiment": "Worried → Unsure", "note": "First call: wrong root cause. The agent troubleshot the phone when the SIM was never activated, so the problem stayed.", "linkNote": "The first call reset the handset instead of checking the SIM swap status, so the customer called back the next day with no signal.", "recommendation": "For 'no signal after SIM swap', check SIM activation in the system first, and confirm signal before ending the call.", "returnReason": "Issue still not fixed", "reason": "No signal after SIM swap", "at": "2026-12-10T00:30:00Z"}}, {"id": "demo-vq-1011", "createdAt": 1796840000004, "source": "Demo Failed Calls.xlsx + Demo Call Records.txt", "date": "2026-12-04", "callRef": "VQ-1011", "customerId": "CU-5107", "firstReason": "Annual price rise query, wants to leave", "secondReason": "", "prevDate": "", "daysBetween": null, "csat": "Dissatisfied", "endTone": "Frustrated", "actions": "Read the price-rise clause, said it is in the contract; no plan review or options offered.", "better": "Acknowledge the frustration, review usage for a cheaper plan, and offer the retention options before policy.", "escalatedTo": "", "transcript": "Agent: Customer services, Mark speaking.\nCustomer: My bill is going up again in April. I'm thinking of leaving, this is the third rise.\nAgent: The price rise is in your contract terms, section 4.\nCustomer: I know it's in the contract, I'm saying it's too much.\nAgent: Every customer gets the same rise, it's a fixed amount per month.\nCustomer: Is there anything you can do?\nAgent: The rise applies to all plans.\nCustomer: You're not really listening. I'm paying for 100GB and I use about 10.\nAgent: You can change plan online if you want.\nCustomer: Okay. Thanks for nothing.", "risk": "", "trust": {"T": {"r": "Partial", "why": "Pointed to the contract and the website instead of helping."}, "R": {"r": "No", "why": "Customer said 'you're not really listening'."}, "U": {"r": "Partial", "why": "Missed that they pay for 100GB and use 10GB."}, "S": {"r": "Yes", "why": "Explained the rise is fixed."}, "F": {"r": "No", "why": "No plan review or retention offer."}}, "ai": {"category": "Price & contract", "failed": true, "failureType": "Tone", "rootCause": "Agent quoted policy and missed a clear chance to move the customer to a cheaper plan.", "preventable": "Yes", "owner": "Agent", "risk": "High", "riskWhy": "Churn threat, dissatisfied, and the agent offered nothing.", "promises": [], "summary": "Customer unhappy with a third price rise and considering leaving; agent repeated the contract terms.", "sentiment": "Frustrated → Frustrated", "note": "Failed on empathy and listening: the customer gave the answer (uses 10GB of 100GB) and the agent didn't act on it.", "linkNote": "", "recommendation": "For price-rise calls: acknowledge first, review usage, offer a right-sized plan before quoting terms. Pass 'wants to leave' calls to retention.", "returnReason": "", "reason": "Annual price rise query, wants to leave", "at": "2026-12-10T00:30:00Z"}}, {"id": "demo-vq-1013", "createdAt": 1796840000005, "source": "Demo Failed Calls.xlsx", "date": "2026-12-02", "callRef": "VQ-1013", "customerId": "CU-5109", "firstReason": "Charged the old price after downgrading plan", "secondReason": "Still charged the old price on the new bill", "prevDate": "", "daysBetween": 6, "csat": "Neutral", "endTone": "Frustrated", "actions": "Confirmed the downgrade was done and said the new price starts from the next billing cycle. Did not check the change date.", "better": "Check the plan-change date against the bill date and tell the customer exactly which bill shows the new price; credit the difference if it falls after.", "escalatedTo": "", "transcript": "", "risk": "", "trust": {"T": {"r": "Yes", "why": "Took the query on and confirmed the downgrade."}, "R": {"r": "Yes", "why": "Polite and calm."}, "U": {"r": "Partial", "why": "Confirmed the downgrade but not when it took effect against the bill date."}, "S": {"r": "No", "why": "Said “next cycle” without checking which bill that is, so the promise was wrong."}, "F": {"r": "No", "why": "No credit for the overlap and no check of the next bill amount."}}, "ai": {"category": "Billing & credits", "failed": true, "failureType": "Broken promise", "rootCause": "Agent said the new price starts next cycle without checking the plan-change date; the next bill still used the old price.", "preventable": "Yes", "owner": "Process", "risk": "High", "riskWhy": "Customer has already called back once and is still overcharged.", "promises": [{"text": "New price will apply from the next billing cycle", "due": ""}], "summary": "Customer was charged the old price after downgrading. Agent said the new price starts next cycle; it did not.", "sentiment": "Calm → Frustrated", "note": "The call sounded fine but rested on an unchecked promise. Without the change date, “next cycle” was a guess, and it was wrong.", "linkNote": "The customer called back 6 days later because the new bill still showed the old price, as the first call had wrongly implied it wouldn't.", "recommendation": "For plan changes, check the effective date against the bill date, name the exact bill that shows the new price, and credit any overlap.", "returnReason": "Promise not kept", "reason": "Charged the old price after downgrading plan", "at": "2026-12-10T00:30:00Z"}}], "insight": {"headline": "All 6 failed calls missed Think forward and 5 of 6 missed Set expectations; 5 customers called back, on average 4.4 days later.", "patterns": ["5 of 6 failed calls led to a second call, between 1 and 7 days later (average 4.4 days).", "Think forward was missed on every failed call (6 of 6), and Set expectations on 5 of 6.", "The four failure types are spread evenly: 2 handoffs (VQ-1001, VQ-1007), 2 broken promises (VQ-1003, VQ-1013), 1 wrong fix (VQ-1009) and 1 tone failure (VQ-1011).", "VQ-1003 ended Satisfied and Thankful, yet the promise behind it was wrong and the customer called back angry 5 days later: CSAT alone hides broken promises."], "repeatDrivers": ["Promises with no date or the wrong date: engineer “will be in touch”, credit “in 24–48 hours”, refund “takes a while”, new price “next cycle”.", "Cases passed to engineering or finance with no owner, so the customer had to chase (VQ-1001, VQ-1007).", "The real cause wasn’t checked on the account first (VQ-1009 SIM not activated, VQ-1013 plan-change date)."], "actions": ["Every next step gets a date, an owner and an SMS confirmation; no “soon” or “they’ll be in touch”.", "Check the account before promising: credit timing, plan-change date, SIM activation.", "Give agents booking access for engineer slots and a 48-hour escalation route to finance.", "Add a Think forward close to every call: “Here’s what happens next, and what to do if it doesn’t.”", "Send price-rise and “wants to leave” calls to retention with plan-review tools."], "watch": ["VQ-1007 (CU-5105): refund still outstanding after two calls; customer hung up.", "VQ-1013 (CU-5109): still overcharged after calling back.", "VQ-1011 (CU-5107): wants to leave over the price rise; nothing was offered.", "VQ-1003 (CU-5102): angry on the second call; credit not yet refunded."], "fixCards": [{"title": "Billing & credits", "failure": "Broken promise", "script": "“Your credit goes on your next bill, dated 1 January. Your payment is due on Monday, so I’ll reduce it by 64 pounds now so you’re not out of pocket.”", "checklist": ["Check where and when the credit or new price appears", "Check the direct debit and bill dates", "Name the exact bill and date", "Credit or reduce now if the date falls after"], "faq": "When will I see my credit or new price? It appears on the bill dated after the change. If your payment is due first, ask us and we’ll adjust it."}, {"title": "Refunds", "failure": "Handoff", "script": "“I’ve raised your 38 pound refund now, reference R-1234. Finance pays within 5 working days, so you’ll have it by Friday. I’m texting you this now.”", "checklist": ["Raise the refund on the call", "Give a reference and an exact date", "Send it by SMS or email", "On a repeat call, escalate before ending"], "faq": "How long do refunds take? Within 5 working days of being raised, back to your original payment method. You’ll get a text when it’s sent."}, {"title": "Broadband fault", "failure": "Handoff", "script": "“I’ve booked the engineer for Friday 5 December, 8am to 1pm, and texted you the confirmation. I’m also sending a 4G backup hub for tomorrow.”", "checklist": ["Book the engineer slot during the call", "Read out and text the date and time window", "Offer a 4G backup to people working from home", "Give the escalation path if the slot is missed"], "faq": "What happens after a fault is found? We book an engineer while you’re on the call and text you the slot."}, {"title": "SIM & network", "failure": "Wrong fix", "script": "“Before we change any settings, let me check your new SIM on our side… the swap hasn’t completed, so I’m activating it now. Restart and tell me when you see signal.”", "checklist": ["Check SIM activation first", "Activate or re-trigger the swap", "Confirm signal with a test call", "Only then troubleshoot the handset"], "faq": "New SIM has no signal? Swaps can take up to 2 hours. After that, call us and we’ll check activation with you on the call."}], "at": "2026-12-10T00:30:00Z", "n": 6}}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const {useState,useEffect,useMemo,useRef}=React;
+const html=htm.bind(React.createElement);
+const LS='cqa-rows-v2',LSI='cqa-insight-v3';
+const PILLARS=[['T','T (Ownership)','Take ownership','Owned the fix, no blaming other teams, policy or the customer?'],['R','R (Relate)','Relate','Showed empathy, listened, matched the customer’s tone?'],['U','U (Understand)','Understand','Asked questions, confirmed the root cause, no repeating?'],['S','S (Expectations)','Set expectations','Clear next steps, exact timeline, what the customer does next?'],['F','T (Think Forward)','Think forward','Prevented the next issue: tips, checked related things?']];
+const RISK={High:'Yes (High Risk)',Medium:'Maybe (Medium Risk)',Low:'No (Low Risk)'};
+const FTYPES=['Unresolved','Broken promise','Wrong fix','Handoff','Tone'];
+const RET=['Issue still not fixed','Promise not kept','New issue from first fix','Unrelated'];
+const OWN=[['Agent','var(--o1)'],['Process','var(--o2)'],['Product/policy','var(--o3)']];
+const RETC={'No call back':'var(--o0)','Called back':'var(--ink)','Issue still not fixed':'var(--o2)','Promise not kept':'var(--o3)','New issue from first fix':'var(--o1)','Unrelated':'var(--o0)'};
+const TONES=['Thankful','Calm','Unsure','Frustrated','Angry','Hung up'];
+const pts=v=>v==='Yes'?1:v==='Partial'?0.5:0;
+const score=r=>PILLARS.reduce((a,[k])=>a+pts(r.trust?.[k]?.r),0);
+const rated=r=>PILLARS.some(([k])=>r.trust?.[k]?.r);
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)};
+const dayDiff=(a,b)=>(!a||!b)?null:Math.round((pd(a)-pd(b))/864e5);
+const days=r=>{const c=dayDiff(r.date,r.prevDate);return c!=null&&c>=0?c:(r.daysBetween??'')};
+const fmtD=s=>{if(!s)return'';const[y,m,d]=s.split('-');return `${+d} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]}`};
+const autoRisk=r=>{const s=score(r),t=r.trust||{};if(r.csat==='Dissatisfied'||(rated(r)&&s<=2)||t.S?.r==='No'||/hung|angry/i.test(r.endTone||''))return'High';if(r.csat==='Neutral'||(rated(r)&&s<4)||t.S?.r==='Partial'||/unsure|frustr/i.test(r.endTone||''))return'Medium';return'Low'};
+const risk=r=>r.risk||r.ai?.risk||autoRisk(r);
+const isRepeat=r=>!!(r.prevRef||r.secondReason||r.prevDate);
+const failed=()=>true; /* this tracker holds failed calls only */
+const tr=(r,k)=>r.trust?.[k]?.r||'';
+const ruleType=r=>{const a=(r.actions||'')+' '+(r.escalatedTo||'');
+ if(tr(r,'U')==='No')return'Wrong fix';
+ if(r.escalatedTo||/(finance|engineer|team|pass(ed)? (it )?to|in touch|transfer|escalat)/i.test(a)){if(tr(r,'T')!=='Yes')return'Handoff'}
+ if(/(will|within|by|should|hours?|days?|next (bill|cycle|week)|promis)/i.test(r.actions||'')&&tr(r,'S')!=='Yes'&&(r.secondReason||r.nextRef))return'Broken promise';
+ if(tr(r,'R')==='No'||/angry|hung|rude|not listening/i.test(r.endTone||''))return'Tone';
+ if(tr(r,'U')==='Partial')return'Wrong fix';return'Unresolved'};
+const ftype=r=>FTYPES.includes(r.ai?.failureType)?r.ai.failureType:ruleType(r);
+const OWNER_OF={'Wrong fix':'Agent','Tone':'Agent','Broken promise':'Agent','Handoff':'Process','Unresolved':'Process'};
+const owner=r=>r.ai?.owner||OWNER_OF[ftype(r)];
+const calledBack=r=>!!(r.secondReason||r.prevRef||r.nextRef||r.daysBetween!=null&&r.daysBetween!=='');
+const cat=r=>r.ai?.category||(r.firstReason||'Uncategorised').split(/[,(–-]/)[0].trim().slice(0,28);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s??'');
+
+/* ---------- linking repeat calls by Customer ID ---------- */
+function link(list){
+ const rows=list.map(r=>({...r}));const by={};
+ rows.forEach(r=>{delete r.nextRef;if(r.autoLinked){delete r.prevRef;if(r.autoPrev)delete r.prevDate;delete r.autoLinked;delete r.autoPrev}});
+ rows.forEach(r=>{const k=(r.customerId||'').trim().toLowerCase();if(k)(by[k]=by[k]||[]).push(r)});
+ Object.values(by).forEach(g=>{g.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.createdAt||0)-(b.createdAt||0));
+  for(let i=1;i<g.length;i++){const c=g[i],p=g[i-1];c.prevRef=p.callRef;c.autoLinked=true;if(!c.prevDate){c.prevDate=p.date;c.autoPrev=true}if(!c.firstReason)c.firstReason=p.firstReason||p.ai?.reason||'';p.nextRef=c.callRef}});
+ return rows}
+
+/* ---------- Excel / text parsing ---------- */
+const MAP=[['promiseDue',/promise.*due|due date/],['prevDate',/prev|first call date/],['date',/date/],['customerId',/customer|account|msisdn|phone number/],['callRef',/\bid\b|ref/],['channel',/channel/],['firstReason',/first.*reason|reason ?1/],['secondReason',/second.*reason|reason ?2/],['daysBetween',/days/],
+ ['actionItem',/primary|action item/],['endTone',/tone|reaction/],['actions',/action|promise/],['better',/better|improv/],['risk',/risk/],['csat',/csat|satisf/],['resolved',/resolved|fcr/],['escalatedTo',/escalat/],['transcript',/transcript|notes|record/],
+ ['T',/own/],['R',/relat/],['U',/underst/],['S',/expect/],['F',/forward/]];
+const yn=v=>{v=String(v).trim().toLowerCase();if(/^(y|yes|1|true|✓)$/.test(v))return'Yes';if(/^(p|partial|0\.5|½)/.test(v))return'Partial';if(/^(n|no|0|false|✗|x)$/.test(v))return'No';return null};
+const csatV=v=>{v=String(v).toLowerCase();return v.startsWith('sat')?'Satisfied':v.startsWith('neu')?'Neutral':v.startsWith('dis')||v.startsWith('unsat')?'Dissatisfied':null};
+const riskV=v=>{v=String(v).toLowerCase();return /high|^yes/.test(v)?'High':/med|maybe/.test(v)?'Medium':/low|^no/.test(v)?'Low':null};
+function dateV(v,dayFirst){v=String(v).trim();if(!v)return'';
+ if(/^\d{5}(\.\d+)?$/.test(v)){const d=new Date(Date.UTC(1899,11,30)+Math.floor(Number(v))*864e5);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0')}
+ let m=v.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+ m=v.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);if(m){let[_,a,b,y]=m;if(y.length===2)y='20'+y;let d=dayFirst?a:b,mo=dayFirst?b:a;if(+mo>12){[d,mo]=[mo,d]}return y+'-'+mo.padStart(2,'0')+'-'+d.padStart(2,'0')}
+ const d=new Date(v);return isNaN(d)?null:ymd(d)}
+function gridFromText(txt){const lines=txt.replace(/\r/g,'').split('\n').filter(l=>l.trim());if(!lines.length)return[];
+ const sep=lines[0].includes('\t')?'\t':',';return lines.map(l=>sep==='\t'?l.split('\t'):l.match(/("([^"]|"")*"|[^,]*)(,|$)/g).slice(0,-1).map(s=>s.replace(/,$/,'').replace(/^"|"$/g,'').replace(/""/g,'"')))}
+function headKeys(cells){const used=new Set();return cells.map(h=>{h=String(h).trim().toLowerCase();if(!h)return null;
+ if(h==='t')return used.has('T')?(used.add('F'),'F'):(used.add('T'),'T');if(/^[rus]$/.test(h)&&!used.has(h.toUpperCase())){used.add(h.toUpperCase());return h.toUpperCase()}
+ if(/score/.test(h))return null;const f=MAP.find(([k,re])=>!used.has(k)&&re.test(h));if(f){used.add(f[0]);return f[0]}return null})}
+function parseGrid(grid,dayFirst,src){
+ let hi=-1,keys=[];for(let i=0;i<Math.min(grid.length,15);i++){const k=headKeys(grid[i]);if(k.filter(Boolean).length>=3){hi=i;keys=k;break}}
+ if(hi<0)return{rows:[],cols:[],issues:[`${src}: no header row found. Row 1 should hold the template headers (Date, Call ID / Ref, First Call Reason…).`]};
+ const issues=[];
+ const rows=grid.slice(hi+1).map((c,ri)=>{const r={id:uid(),createdAt:Date.now()+ri,trust:{},source:src,_row:hi+ri+2};
+  keys.forEach((k,i)=>{const v=String(c[i]??'').trim();if(!k||!v)return;
+   if(k.length===1){const y=yn(v);if(y)r.trust[k]={r:y};else issues.push(`Row ${r._row}: “${v}” isn’t Yes/Partial/No (${k==='F'?'Think forward':k})`)}
+   else if(k==='date'||k==='prevDate'||k==='promiseDue'){const d=dateV(v,dayFirst);if(d)r[k]=d;else issues.push(`Row ${r._row}: can’t read date “${v}”`)}
+   else if(k==='csat'){const x=csatV(v);if(x)r.csat=x;else issues.push(`Row ${r._row}: unknown CSAT “${v}”`)}
+   else if(k==='risk'){const x=riskV(v);if(x)r.risk=x}
+   else if(k==='resolved'){const x=yn(v);if(x)r.resolved=x==='Partial'?'No':x}
+   else if(k==='daysBetween')r.daysBetween=Number(v)||null;else r[k]=v});
+  return r}).filter(r=>Object.keys(r).length>5&&!/^example/i.test(r.callRef||''));
+ return{rows,cols:keys.filter(Boolean),issues}}
+function parseTranscripts(txt,src){
+ return txt.replace(/\r/g,'').split(/^\s*(?:-{3,}|={3,})\s*$/m).map(b=>b.trim()).filter(b=>b.length>30).map((b,i)=>{
+  const r={id:uid(),createdAt:Date.now()+i,trust:{},source:src};let lines=b.split('\n');let j=0;
+  const hi=lines.findIndex(l=>/^\s*call (id|ref)\s*[:：]/i.test(l));if(hi>0&&hi<8)lines=lines.slice(hi);
+  for(;j<Math.min(lines.length,6);j++){const m=lines[j].match(/^\s*(call id|call ref|ref|reference|customer id|customer|account|date|channel)\s*[:：]\s*(.+)$/i);if(!m)break;
+   const k=m[1].toLowerCase(),v=m[2].trim();if(/customer|account/.test(k))r.customerId=v;else if(k==='date')r.date=dateV(v,true)||'';else if(k==='channel')r.channel=v;else r.callRef=v}
+  r.transcript=lines.slice(j).join('\n').trim();return r}).filter(r=>r.transcript.length>30)}
+const cleanCaptions=t=>t.replace(/^WEBVTT.*$/m,'').split('\n').filter(l=>!/^\d+$/.test(l.trim())&&!/-->/.test(l)).join('\n');
+async function readFile(file,dayFirst){const name=file.name;
+ if(/\.(mp3|wav|m4a|ogg|aac|wma|amr|mp4|webm|flac)$/i.test(name))throw new Error('audio recordings can’t be turned into text here. Export the call’s transcript from your phone system as a .txt file (or paste it in the Call Record / Notes column) and upload that.');
+ if(/\.(txt|md|vtt|srt)$/i.test(name)){let t=await file.text();if(/\.(vtt|srt)$/i.test(name))t=cleanCaptions(t);let rows=parseTranscripts(t,name);
+  if(!rows.length&&t.trim().length>30)rows=[{id:uid(),createdAt:Date.now(),trust:{},source:name,transcript:t.trim(),callRef:name.replace(/\.[^.]+$/,'')}];
+  rows.forEach(r=>{if(!r.callRef)r.callRef=name.replace(/\.[^.]+$/,'')+(rows.length>1?'-'+(rows.indexOf(r)+1):'')});return{kind:'tx',rows,issues:[]}}
+ if(/\.(csv|tsv)$/i.test(name))return{kind:'xl',...parseGrid(gridFromText(await file.text()),dayFirst,name)};
+ if(!window.XLSX)throw new Error('The Excel reader didn’t load. Reload the page and try again.');
+ const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const sh=wb.SheetNames.find(n=>/^calls/i.test(n))||wb.SheetNames.find(n=>/call/i.test(n))||wb.SheetNames[0];
+ const grid=XLSX.utils.sheet_to_json(wb.Sheets[sh],{header:1,raw:true,defval:'',blankrows:false}).map(r=>r.map(c=>c==null?'':String(c)));
+ return{kind:'xl',...parseGrid(grid,dayFirst,name)}}
+function checkRows(rows){const out=[];const seen={};
+ rows.forEach(r=>{const tag=r.callRef||`row ${r._row||'?'}`;
+  if(!r.date)out.push(`${tag}: no call date`);
+  if(r.prevDate&&r.date&&r.prevDate>r.date)out.push(`${tag}: previous call date (${r.prevDate}) is after the call date (${r.date})`);
+  if(!rated(r)&&!r.transcript)out.push(`${tag}: no TRUST ratings and no transcript, so it can’t be scored`);
+  if(!r.firstReason&&!r.secondReason&&!r.transcript)out.push(`${tag}: no call reason`);
+  if(r.callRef){if(seen[r.callRef])out.push(`${tag}: Call ID appears twice`);seen[r.callRef]=1}});return out}
+
+/* ---------- prompts ---------- */
+const CALL_PROMPT=(r,ctx,cats)=>`You are an expert call-centre Quality Assurance (QA) and Customer Experience (CX) analyst. This support call is KNOWN TO HAVE FAILED: the problem wasn't solved, the customer called back, or they left unhappy. Explain why it failed using the TRUST framework. Base everything strictly on the data${r.transcript?' and the call record':''} below; never assume actions that aren't stated or clearly implied. Some fields may be blank: work with what is there.
+
+TRUST pillars (Yes, Partial or No, each with one sentence of evidence):
+T Take ownership: responsibility for the fix, no blaming other teams, policy or the customer.
+R Relate: empathy, active listening, matching the customer's tone.
+U Understand: clarifying questions, confirming the root cause, customer not made to repeat.
+S Set expectations: clear next steps, exact timelines, delays, what the customer must do.
+F Think forward: preventing the next issue, self-service tips, related checks, anticipating the next question.
+If the QA reviewer already gave a rating, keep it and explain it from the data; only rate pillars marked "not rated".
+
+failureType: the ONE type that best explains the failure:
+- Unresolved: the problem was still open at the end with no dated next step.
+- Broken promise: the agent promised something (a time, a credit, a result) that was wrong or didn't happen.
+- Wrong fix: the agent fixed the wrong thing; the real root cause wasn't checked.
+- Handoff: the case was passed to another team with no owner or date.
+- Tone: the customer felt dismissed or unheard (policy quoted, interrupted, process defended).
+owner = who must change so later customers don't hit this: Agent, Process or Product/policy.
+category: reuse one of these existing categories if it fits: ${JSON.stringify(cats)}; otherwise a new 1-3 word category.
+
+CALL DATA (blank fields were not filled in):
+${JSON.stringify(ctx.call)}
+${ctx.prev?`EARLIER CALL FROM THE SAME CUSTOMER:\n${JSON.stringify(ctx.prev)}`:''}
+${ctx.next?`LATER CALL FROM THE SAME CUSTOMER:\n${JSON.stringify(ctx.next)}`:''}
+${r.transcript?`CALL RECORD / NOTES:\n"""\n${r.transcript.slice(0,12000)}\n"""`:'No call record: use the reviewer fields only, and say less where evidence is thin.'}
+
+Reply with ONLY a JSON object:
+{"reason":"short reason for the call","secondReason":"if the customer called back (stated in the data or visible in the record): why, else empty","daysBetween":null,"category":"","trust":{"T":{"r":"Yes|Partial|No","why":""},"R":{"r":"","why":""},"U":{"r":"","why":""},"S":{"r":"","why":""},"F":{"r":"","why":""}},"csat":"Satisfied|Neutral|Dissatisfied or empty if unknown","endTone":"short","sentiment":"start → end","resolved":"Yes|No","actions":"agent actions and promises made","better":"what would have prevented the failure","promises":[{"text":"","due":"YYYY-MM-DD or empty"}],"failureType":"","returnReason":"if the customer called back: Issue still not fixed|Promise not kept|New issue from first fix|Unrelated, else empty","rootCause":"one sentence","preventable":"Yes|No","owner":"Agent|Process|Product/policy","risk":"High|Medium|Low (chance of a call-back or complaint in 1-7 days)","riskWhy":"one sentence","summary":"2 sentences max: reason and outcome","note":"QA note on the first call: what went wrong, 2-3 sentences","linkNote":"if the customer called back: how the first call led to the second, 1-2 sentences, else empty","recommendation":"one specific change so later customers don't hit this"}
+Set daysBetween to a number only if the data or record says how many days passed before the call-back.`;
+
+
+/* ---------- running as a normal website (outside Claude) ---------- */
+const isWeb=()=>!(window.claude&&window.claude.use);
+function saveBlob(filename,data,type){const blob=data instanceof Blob?data:new Blob([data],{type:type||'application/octet-stream'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+function webSample(){
+ const call=async(prompt,opts={},retry=true)=>{let code='';try{code=localStorage.getItem('cqa-code')||''}catch(e){}
+  let r;try{r=await fetch('/api/analyze',{method:'POST',headers:{'content-type':'application/json','x-access-code':code},body:JSON.stringify({prompt,tier:opts.modelTier||'default'})})}catch(e){throw{code:'network',message:'Network error'}}
+  if(r.status===401&&retry){const c=window.prompt('Enter your team access code for Claude analysis');if(!c)throw{code:'not_granted'};try{localStorage.setItem('cqa-code',c.trim())}catch(e){}return call(prompt,opts,false)}
+  if(r.status===401||r.status===503)throw{code:'not_granted'};if(r.status===429)throw{code:'rate_limited'};
+  const j=await r.json().catch(()=>({}));if(!r.ok||typeof j.text!=='string')throw{code:'upstream',message:j.error||'error'};
+  opts.onText&&opts.onText({text:j.text,delta:j.text});return{text:j.text}};
+ const s=(p,o)=>call(p,o);s.json=async(p,o)=>{const{text}=await call(p,o);return JSON.parse(String(text).match(/\{[\s\S]*\}/)[0])};return s}
+/* ---------- small pieces ---------- */
+function useWidth(){const ref=useRef(null);const [w,setW]=useState(640);useEffect(()=>{const el=ref.current;if(!el)return;const ro=new ResizeObserver(()=>setW(el.clientWidth||640));ro.observe(el);return()=>ro.disconnect()},[]);return[ref,w]}
+function Seg({opts,val,on,label}){return html`<div class="seg" role="radiogroup" aria-label=${label}>${opts.map(o=>html`<button type="button" key=${o} role="radio" aria-checked=${val===o} class=${'s-'+o} onClick=${()=>on(val===o?'':o)}>${o}</button>`)}</div>`}
+function Ring({part,total,label='failed'}){const R=54,C=2*Math.PI*R,f=total?part/total:0;
+ return html`<svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label=${`${part} of ${total} ${label}`}>
+  <circle cx="70" cy="70" r=${R} fill="none" stroke="var(--skyd)" stroke-width="16"/>
+  <circle class="ring-arc" cx="70" cy="70" r=${R} fill="none" stroke="var(--red)" stroke-width="16" stroke-linecap="round" stroke-dasharray=${`${Math.max(0,f*C-4)} ${C}`} transform="rotate(-90 70 70)"/>
+  <text x="70" y="68" text-anchor="middle" style=${{font:'600 28px Outfit,sans-serif',fill:'var(--ink)'}}>${total?Math.round(f*100)+'%':'–'}</text>
+  <text x="70" y="90" text-anchor="middle" style=${{font:'13px Inter,sans-serif',fill:'var(--mute)'}}>${label}</text></svg>`}
+function Bars({items,color}){const max=Math.max(1,...items.map(x=>x.n));
+ return html`<div>${items.map(x=>html`<div class="hb" key=${x.label} title=${`${x.label}: ${x.n}`}><span>${x.label}</span><b>${x.n}</b><div class="t"><i style=${{width:x.n/max*100+'%',background:x.color||color||'var(--sky)'}}></i></div></div>`)}</div>`}
+
+function Flow({links}){
+ const [ref,w]=useWidth();const narrow=w<540;const lw=narrow?112:170,rw=narrow?118:180,bar=10,gap=10;
+ const L={},Rn={};links.forEach(l=>{L[l.from]=(L[l.from]||0)+l.n;Rn[l.to]=(Rn[l.to]||0)+l.n});
+ const ln=Object.entries(L).sort((a,b)=>b[1]-a[1]),rn=Object.entries(Rn).sort((a,b)=>(a[0]==='No repeat')-(b[0]==='No repeat')||b[1]-a[1]);
+ const total=links.reduce((a,l)=>a+l.n,0);const H=Math.max(220,Math.max(ln.length,rn.length)*46);
+ const unit=n=>(H-gap*(Math.max(ln.length,rn.length)-1))*n/total;
+ const pos=(nodes)=>{let y=0;const o={};const used=nodes.reduce((a,[_,n])=>a+unit(n),0)+gap*(nodes.length-1);y=(H-used)/2;nodes.forEach(([k,n])=>{o[k]={y,h:unit(n),off:0};y+=unit(n)+gap});return o};
+ const lp=pos(ln),rp=pos(rn);const x1=lw+bar,x2=w-rw-bar;
+ const sorted=[...links].sort((a,b)=>ln.findIndex(x=>x[0]===a.from)-ln.findIndex(x=>x[0]===b.from)||rn.findIndex(x=>x[0]===a.to)-rn.findIndex(x=>x[0]===b.to));
+ const paths=sorted.map((l,i)=>{const h=unit(l.n),a=lp[l.from],b=rp[l.to];const y1=a.y+a.off,y2=b.y+b.off;a.off+=h;b.off+=h;const mx=(x1+x2)/2;
+  return html`<path key=${i} d=${`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2} L${x2},${y2+h} C${mx},${y2+h} ${mx},${y1+h} ${x1},${y1+h} Z`} fill=${RETC[l.to]||'var(--o0)'} opacity="0.45"><title>${`${l.from} → ${l.to}: ${l.n} call${l.n>1?'s':''}`}</title></path>`});
+ const fs=narrow?12:13;const cut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+ return html`<div class="fig" ref=${ref} style=${{height:H+'px'}}>${w>0&&html`<svg width=${w} height=${H} role="img" aria-label="Flow from first call reason to what happened next">
+  ${paths}
+  ${ln.map(([k,n])=>html`<g key=${'l'+k}><rect x=${lw} y=${lp[k].y} width=${bar} height=${Math.max(2,lp[k].h)} rx="3" fill="var(--ink)"/><text x=${lw-8} y=${lp[k].y+lp[k].h/2} text-anchor="end" dominant-baseline="middle" style=${{font:fs+'px Inter,sans-serif',fill:'var(--ink)'}}>${cut(k,narrow?14:22)} · ${n}</text></g>`)}
+  ${rn.map(([k,n])=>html`<g key=${'r'+k}><rect x=${x2} y=${rp[k].y} width=${bar} height=${Math.max(2,rp[k].h)} rx="3" fill=${RETC[k]||'var(--o0)'}/><text x=${x2+bar+8} y=${rp[k].y+rp[k].h/2} dominant-baseline="middle" style=${{font:fs+'px Inter,sans-serif',fill:'var(--ink)'}}>${cut(k,narrow?15:24)} · ${n}</text></g>`)}
+ </svg>`}</div>`}
+
+function CallForm({d,set}){
+ const u=(k,v)=>set({...d,[k]:v});const setP=(k,v)=>set({...d,trust:{...d.trust,[k]:{...(d.trust?.[k]||{}),r:v}}});const dd=dayDiff(d.date,d.prevDate);
+ return html`<div class="form">
+  <div class="fsec"><h3>Call</h3><div class="g3">
+   <label>Call date<input type="date" value=${d.date||''} onInput=${e=>u('date',e.target.value)}/></label>
+   <label>Call ID / Ref<input value=${d.callRef||''} placeholder="optional" onInput=${e=>u('callRef',e.target.value)}/></label>
+   <label>Customer ID (links repeat calls)<input value=${d.customerId||''} onInput=${e=>u('customerId',e.target.value)}/></label>
+  </div><div class="g3">
+   <label>Channel<select value=${d.channel||''} onChange=${e=>u('channel',e.target.value)}><option value="">–</option>${['Phone','WhatsApp','Chat','Email','Store'].map(x=>html`<option key=${x}>${x}</option>`)}</select></label>
+   <label>Previous call date (if repeat)<input type="date" value=${d.prevDate||''} onInput=${e=>u('prevDate',e.target.value)}/></label>
+   <label>Days between calls<input type="number" min="0" value=${dd!=null&&dd>=0?dd:(d.daysBetween??'')} disabled=${dd!=null&&dd>=0} onInput=${e=>u('daysBetween',e.target.value===''?null:Number(e.target.value))}/></label>
+  </div><div class="g2">
+   <label>First call reason<input value=${d.firstReason||''} placeholder="e.g. Refund delay" onInput=${e=>u('firstReason',e.target.value)}/></label>
+   <label>Second call reason<input value=${d.secondReason||''} placeholder="blank if first call" onInput=${e=>u('secondReason',e.target.value)}/></label>
+  </div></div>
+  <div class="fsec"><h3>TRUST on this call</h3><p class="hint" style=${{margin:0}}>Leave blank and add a transcript below if you want Claude to rate it.</p>
+   ${PILLARS.map(([k,l,n,q])=>html`<div class="pr" key=${k}><div><b>${l}</b><small>${q}</small></div><${Seg} label=${n} opts=${['Yes','Partial','No']} val=${d.trust?.[k]?.r||''} on=${v=>setP(k,v)}/></div>`)}
+  </div>
+  <div class="fsec"><h3>Outcome</h3>
+   <div class="pr"><div><b>CSAT</b><small>How did the customer leave?</small></div><${Seg} label="CSAT" opts=${['Satisfied','Neutral','Dissatisfied']} val=${d.csat} on=${v=>u('csat',v)}/></div>
+   <div class="pr"><div><b>Resolved on the call?</b><small>Fixed before the customer hung up</small></div><${Seg} label="Resolved" opts=${['Yes','No']} val=${d.resolved} on=${v=>u('resolved',v)}/></div>
+   <label>Customer reaction / end tone<input value=${d.endTone||''} onInput=${e=>u('endTone',e.target.value)}/></label>
+   <div class="quick">${TONES.map(t=>html`<button type="button" key=${t} onClick=${()=>u('endTone',t)}>${t}</button>`)}</div>
+   <div class="g2">
+    <label>Agent actions & promises made<textarea value=${d.actions||''} onInput=${e=>u('actions',e.target.value)}></textarea></label>
+    <label>What would have been better<textarea value=${d.better||''} onInput=${e=>u('better',e.target.value)}></textarea></label>
+   </div>
+   <div class="g2">
+    <label>Escalated to<input value=${d.escalatedTo||''} placeholder="e.g. Finance" onInput=${e=>u('escalatedTo',e.target.value)}/></label>
+   </div>
+   <label>Call notes / transcript<textarea style=${{minHeight:'140px'}} value=${d.transcript||''} placeholder="Optional: paste the transcript or your notes" onInput=${e=>u('transcript',e.target.value)}></textarea></label>
+   <div class="pr"><div><b>Repeat call risk (1–7 days)</b><small>${d.risk?'Set by you. Tap again for automatic.':'Automatic (Claude or rules) unless you pick one'}</small></div><${Seg} label="Repeat call risk" opts=${['High','Medium','Low']} val=${d.risk||''} on=${v=>u('risk',v)}/></div>
+  </div></div>`}
+const blank=date=>({date,callRef:'',customerId:'',channel:'Phone',prevDate:'',daysBetween:null,firstReason:'',secondReason:'',trust:{},csat:'',resolved:'',endTone:'',actions:'',better:'',promiseDue:'',escalatedTo:'',transcript:'',risk:''});
+
+/* ---------- app ---------- */
+function Num({v,dec=0,suf=''}){const [x,setX]=useState(0);
+ useEffect(()=>{if(typeof v!=='number'||isNaN(v))return;let reduce=false;try{reduce=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+  if(reduce){setX(v);return}let raf,t0;const from=0;const step=t=>{if(!t0)t0=t;const k=Math.min(1,(t-t0)/850);setX(from+(v-from)*(1-Math.pow(1-k,3)));if(k<1)raf=requestAnimationFrame(step)};raf=requestAnimationFrame(step);return()=>cancelAnimationFrame(raf)},[v]);
+ if(typeof v!=='number'||isNaN(v))return'–';return x.toFixed(dec)+suf}
+
+const ICON={actions:'M5 12.5l4.5 4.5L19 7.5',repeatDrivers:'M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4',patterns:'M4 20V10M10 20V4M16 20v-7M22 20H2',watch:'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'};
+const FSECT=[['What to change','actions'],['What drives repeat calls','repeatDrivers'],['Patterns','patterns'],['Watch list: may call back in 1–7 days','watch']];
+function FList({title,k,items}){const [all,setAll]=useState(false);const shown=all?items:items.slice(0,3);const num=k==='actions';
+ return html`<article class="fcard"><div class="fct"><span class="fic" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d=${ICON[k]}/></svg></span><h4>${title}</h4><span class="cnt">${items.length}</span></div>
+  <ol class="fl">${shown.map((x,i)=>html`<li key=${i}>${num?html`<span class="n">${i+1}</span>`:html`<span class="dotm"></span>`}<span>${typeof x==='string'?x:JSON.stringify(x)}</span></li>`)}</ol>
+  ${items.length>3?html`<button class="more" onClick=${()=>setAll(!all)}>${all?'Show less':`Show all ${items.length}`}</button>`:null}</article>`}
+function Findings({ins}){return html`<div class="fhead"><span class="lbl">Main finding</span><h3>${ins.headline}</h3><p class="hint" style=${{margin:0}}>From ${ins.n} calls${ins.at?' · '+new Date(ins.at).toLocaleDateString():''}</p></div>
+ <div class="fgrid">${FSECT.map(([t,k])=>ins[k]?.length?html`<${FList} key=${k} k=${k} title=${t} items=${ins[k]}/>`:null)}</div>`}
+function FixCards({cards}){const [i,setI]=useState(0);const c=cards[Math.min(i,cards.length-1)];
+ return html`<div style=${{marginTop:'28px'}}><h3 style=${{fontSize:'22px'}}>Fix cards</h3><p class="hint" style=${{margin:'4px 0 0'}}>One ready-made fix per call reason. Pick a reason.</p>
+  <div class="fixtabs" role="tablist" aria-label="Call reason">${cards.map((x,j)=>html`<button role="tab" key=${j} aria-selected=${j===i} onClick=${()=>setI(j)}>${x.title}</button>`)}</div>
+  <article class="fixc" key=${i} role="tabpanel"><div class="fixh"><h3>${c.title}</h3><span class="p bad">Fails by: ${c.failure}</span></div>
+   <div class="fixb"><div><span class="lbl">What the agent should say</span><q>${c.script}</q></div>
+    <div><span class="lbl">Steps on the call</span><ol class="steps">${(c.checklist||[]).map((x,j)=>html`<li key=${j}><span class="n">${j+1}</span><span>${x}</span></li>`)}</ol></div></div>
+   ${c.faq?html`<details class="faq"><summary>Self-service answer for customers</summary><p>${c.faq}</p></details>`:null}</article></div>`}
+function App(){
+ const [theme,setTheme]=useState(()=>{let t=null;try{t=localStorage.getItem('cqa-theme')}catch(e){}const d=document.documentElement.dataset.theme;return t||(d==='dark'||d==='light'?d:null)||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')});
+ useEffect(()=>{const el=document.documentElement;el.dataset.theme=theme;el.style.colorScheme=theme;
+  const mo=new MutationObserver(()=>{const d=el.dataset.theme;if(d===theme){if(el.style.colorScheme!==theme)el.style.colorScheme=theme;return}let chosen=null;try{chosen=localStorage.getItem('cqa-theme')}catch(e){}if(chosen||!(d==='dark'||d==='light')){el.dataset.theme=theme;el.style.colorScheme=theme}else setTheme(d)});
+  mo.observe(el,{attributes:true,attributeFilter:['data-theme','style']});return()=>mo.disconnect()},[theme]);
+ const pickTheme=t=>{try{localStorage.setItem('cqa-theme',t)}catch(e){}setTheme(t)};
+ const [rows,setRows]=useState([]);const [ready,setReady]=useState(false);const [mode,setMode]=useState('local');
+ const [insight,setInsight]=useState(()=>{try{return JSON.parse(localStorage.getItem(LSI)||'null')}catch(e){return null}});
+ const [tab,setTab]=useState('up');const [drag,setDrag]=useState(false);const [dayFirst,setDayFirst]=useState(true);const [replace,setReplace]=useState(false);
+ const [stage,setStage]=useState(null);const [draft,setDraft]=useState(blank(today()));const [sheet,setSheet]=useState('');
+ const [msg,setMsg]=useState(null);const [prog,setProg]=useState(null);const [sel,setSel]=useState(null);
+ const [filter,setFilter]=useState('All');const [q,setQ]=useState('');const [ask,setAsk]=useState('');const [answer,setAnswer]=useState('');const [asking,setAsking]=useState(false);
+ const dbRef=useRef(null),sampleRef=useRef(null),dlRef=useRef(null),rowsRef=useRef([]);const [canAI,setCanAI]=useState(false);const [web,setWeb]=useState(false);
+ rowsRef.current=rows;const flash=(t,err)=>setMsg({t,err});
+
+ useEffect(()=>{
+  let local=[];try{local=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){}setRows(local);setReady(true);
+  const C=window.claude;if(!C||!C.use){setWeb(true);fetch('/api/analyze').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ai){sampleRef.current=webSample();setCanAI(true)}}).catch(()=>{});return}
+  C.use('sample').then(s=>{sampleRef.current=s;setCanAI(!!s)}).catch(()=>{});
+  C.use('downloads').then(d=>{dlRef.current=d}).catch(()=>{});
+  C.use('db').then(db=>{if(!db)return;dbRef.current=db;
+   db.collection('calls').onSnapshot(snap=>{setMode('db');const list=snap.docs.map(d=>({...d.data()}));if(list.length||!snap.metadata?.fromCache)setRows(list)},()=>{});
+   db.doc('meta/insight').onSnapshot(s=>{if(s.exists)setInsight({...s.data()});else if(!s.metadata?.fromCache)setInsight(null)},()=>{});
+  }).catch(()=>{});
+ },[]);
+ useEffect(()=>{if(mode==='local'&&ready){try{localStorage.setItem(LS,JSON.stringify(rows))}catch(e){}}},[rows,mode,ready]);
+
+ const persist=(list,removed=[])=>{const db=dbRef.current;if(!db||mode!=='db')return;
+  const prev=Object.fromEntries(rowsRef.current.map(r=>[r.id,JSON.stringify(r)]));
+  list.forEach(r=>{const s=JSON.stringify(r);if(prev[r.id]!==s){const{_row,...clean}=r;db.collection('calls').doc(r.id).set(JSON.parse(JSON.stringify(clean))).catch(()=>flash('Some changes couldn’t be saved; try again.',true))}});
+  removed.forEach(id=>db.collection('calls').doc(id).delete().catch(()=>{}))};
+ const commit=(list,removed=[])=>{const linked=link(list);persist(linked,removed);setRows(linked);rowsRef.current=linked;return linked};
+ const saveInsight=o=>{setInsight(o);try{localStorage.setItem(LSI,JSON.stringify(o))}catch(e){}if(dbRef.current&&mode==='db')dbRef.current.doc('meta/insight').set(JSON.parse(JSON.stringify(o))).catch(()=>{})};
+
+ /* ---- analysis ---- */
+ async function sampleJSON(prompt){const s=sampleRef.current;try{return await s.json(prompt,{modelTier:'complex'})}catch(e){if(e&&e.code)throw e;const r=await s(prompt,{modelTier:'complex'});return JSON.parse(String(r.text).match(/\{[\s\S]*\}/)[0])}}
+ const fieldsOf=r=>({date:r.date,callRef:r.callRef,customerId:r.customerId,channel:r.channel,firstReason:r.firstReason,secondReason:r.secondReason,daysBetween:days(r),
+  trust:Object.fromEntries(PILLARS.map(([k,l])=>[k,r.trust?.[k]?.r||'not rated'])),csat:r.csat,endTone:r.endTone,resolved:r.resolved,actions:r.actions,promiseDue:r.promiseDue,escalatedTo:r.escalatedTo,better:r.better});
+ async function analyseCalls(ids){
+  if(!sampleRef.current){flash('Claude analysis isn’t available in this view, so calls were added with automatic rules only.',false);return}
+  const order=rowsRef.current.filter(r=>ids.includes(r.id)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  for(let i=0;i<order.length;i++){
+   setProg({t:`Claude is analysing call ${i+1} of ${order.length} (${order[i].callRef||'call'})…`,f:i/order.length});
+   const all=rowsRef.current;const r=all.find(x=>x.id===order[i].id);if(!r)continue;
+   const prev=r.prevRef&&all.find(x=>x.callRef===r.prevRef&&x.customerId===r.customerId),next=r.nextRef&&all.find(x=>x.callRef===r.nextRef&&x.customerId===r.customerId);
+   const cats=[...new Set(all.map(x=>x.ai?.category).filter(Boolean))];
+   const ctx={call:fieldsOf(r),prev:prev&&{...fieldsOf(prev),aiNote:prev.ai?.note},next:next&&{date:next.date,reason:next.secondReason||next.ai?.reason,csat:next.csat,endTone:next.endTone}};
+   try{const o=await sampleJSON(CALL_PROMPT(r,ctx,cats));
+    const cur=rowsRef.current.find(x=>x.id===r.id);if(!cur)continue;const n={...cur,trust:{...cur.trust}};
+    PILLARS.forEach(([k])=>{const a=o.trust?.[k]||{};const mine=cur.trust?.[k]?.r;n.trust[k]={r:mine||(['Yes','Partial','No'].includes(a.r)?a.r:''),why:a.why||'',...(mine?{}:{byAI:!!a.r})}});
+    ['csat','endTone','resolved','actions','better'].forEach(k=>{if(!n[k]&&o[k])n[k]=o[k]});
+    if(o.reason&&!n.firstReason)n.firstReason=o.reason;if(o.secondReason&&!n.secondReason)n.secondReason=o.secondReason;if(typeof o.daysBetween==='number'&&(n.daysBetween==null||n.daysBetween===''))n.daysBetween=o.daysBetween;
+    if(!n.callRef)n.callRef='CALL-'+n.id.slice(-5).toUpperCase();
+    n.ai={...o,risk:['High','Medium','Low'].includes(o.risk)?o.risk:autoRisk(n),at:new Date().toISOString()};delete n.ai.trust;
+    commit(rowsRef.current.map(x=>x.id===n.id?n:x));
+   }catch(e){if(e&&e.code==='not_granted'){setCanAI(false);flash('Claude access was declined, so calls are scored with automatic rules only.',true);break}
+    if(e&&e.code==='rate_limited'){flash('Claude is rate-limited right now; the rest will be analysed when you press “Re-run analysis”.',true);break}}
+  }
+  setProg({t:'Claude is writing the overall findings and fix cards…',f:.97});await analyseAll();setProg(null)}
+ async function analyseAll(){const all=rowsRef.current;if(!sampleRef.current||!all.length)return;
+  const data=all.map(r=>({id:r.callRef,customer:r.customerId,date:r.date,first:r.firstReason,second:r.secondReason,days:days(r),repeatOf:r.prevRef,ledTo:r.nextRef,csat:r.csat,tone:r.endTone,resolved:r.resolved,
+   trust:Object.fromEntries(PILLARS.map(([k])=>[k,r.trust?.[k]?.r||''])),score:score(r),risk:risk(r),failureType:ftype(r),returnReason:r.ai?.returnReason,owner:owner(r),category:cat(r),rootCause:r.ai?.rootCause,promises:r.ai?.promises,note:r.ai?.note}));
+  const prompt=`You are an expert call-centre QA and CX analyst. Below are tracked FAILED support calls (every call here failed) with TRUST ratings (T ownership, R relate, U understand, S set expectations, F think forward), reasons, repeat-call links, customer reaction and per-call analysis. Find why these calls failed, across all of them, strictly from this data, citing counts and call IDs. Don't invent facts.
+Reply with ONLY JSON: {"headline":"one sentence, the main finding with numbers","patterns":["3-5 patterns with counts"],"repeatDrivers":["what drives repeat calls, linking first reason, second reason, pillars and reaction"],"actions":["3-5 concrete changes, most impactful first, for agents, process or policy"],"watch":["call IDs most likely to call back in 1-7 days, each with why"],"fixCards":[{"title":"call category","failure":"main failure type","script":"a model line the agent should say","checklist":["3-4 steps"],"faq":"a short self-service FAQ answer customers could read"}]}
+Give one fix card for each of the top failing categories (max 4).
+DATA:${JSON.stringify(data)}`;
+  try{const o=await sampleJSON(prompt);o.at=new Date().toISOString();o.n=all.length;saveInsight(o)}catch(e){flash('The overall findings didn’t come back; press “Re-run analysis” to try again.',true)}}
+
+ /* ---- import ---- */
+ async function onFiles(files){if(!files||!files.length)return;const st={xl:[],tx:[],issues:[],names:[]};
+  for(const f of files){try{const r=await readFile(f,dayFirst);st.names.push(f.name);st[r.kind].push(...r.rows);st.issues.push(...r.issues)}catch(e){st.issues.push(`${f.name}: ${e.message||'couldn’t be read'}`)}}
+  const byRef={};st.xl.forEach(r=>{if(r.callRef)byRef[r.callRef.toLowerCase()]=r});let matched=0;const extra=[];
+  st.tx.forEach(t=>{const m=t.callRef&&byRef[t.callRef.toLowerCase()];if(m){m.transcript=t.transcript;if(!m.customerId)m.customerId=t.customerId;if(!m.date)m.date=t.date;matched++}else extra.push(t)});
+  const list=[...st.xl,...extra];st.issues.push(...checkRows(list));
+  setStage({list,names:st.names,matched,txOnly:extra.length,issues:st.issues})}
+ function importStage(){const {list}=stage;const base=replace?[]:rowsRef.current;const removed=replace?rowsRef.current.map(r=>r.id):[];
+  const key=r=>(r.callRef||'').toLowerCase()+'|'+(r.date||'');const merged=[...base];const ids=[];
+  list.forEach(r0=>{const r={...r0};delete r._row;const j=r.callRef?merged.findIndex(x=>key(x)===key(r)):-1;
+   if(j>=0){const o=merged[j];const n={...o,...Object.fromEntries(Object.entries(r).filter(([k,v])=>v!==''&&v!=null&&k!=='id'&&k!=='createdAt')),trust:{...o.trust,...r.trust},id:o.id};delete n.ai;merged[j]=n;ids.push(o.id)}
+   else{merged.push(r);ids.push(r.id)}});
+  const keep=new Set(merged.map(r=>r.id));commit(merged,removed.filter(id=>!keep.has(id)));setStage(null);setSel(null);
+  flash(`${list.length} call${list.length===1?'':'s'} imported. ${canAI?'Claude is analysing them now; the dashboard fills in as each one finishes.':'Scored with automatic rules.'}`);
+  setTimeout(()=>document.getElementById('failed')?.scrollIntoView({behavior:'smooth'}),200);analyseCalls(ids)}
+ function loadDemo(){let d;try{d=JSON.parse(document.getElementById('demo-data').textContent)}catch(e){flash('Demo data couldn’t be read.',true);return}
+  const keep=rowsRef.current.filter(r=>!String(r.id).startsWith('demo-'));commit([...keep,...d.calls]);saveInsight(d.insight);setSel(null);
+  flash('6 demo failed calls loaded, already analysed by Claude: 5 with call records, 1 from the Excel sheet only. They’re synthetic UK mobile and broadband calls, not real customers.');
+  setTimeout(()=>document.getElementById('failed')?.scrollIntoView({behavior:'smooth'}),200)}
+ function clearDemo(){const ids=rowsRef.current.filter(r=>String(r.id).startsWith('demo-')).map(r=>r.id);commit(rowsRef.current.filter(r=>!ids.includes(r.id)),ids);flash('Demo calls removed.')}
+ function addCall(){if(!rated(draft)&&!draft.transcript&&!draft.firstReason){flash('Add a reason, the TRUST answers, or a transcript.',true);return}
+  const r={...draft,id:uid(),createdAt:Date.now(),source:'manual'};if(!r.callRef)r.callRef='CALL-'+String(rows.length+1).padStart(3,'0');
+  commit([...rowsRef.current,r]);setDraft(blank(draft.date));flash(`Saved ${r.callRef}.${canAI?' Claude is analysing it.':''}`);analyseCalls([r.id])}
+ const pasted=useMemo(()=>sheet.trim()?parseGrid(gridFromText(sheet),dayFirst,'Pasted rows'):null,[sheet,dayFirst]);
+
+ /* ---- derived stats ---- */
+ const S=useMemo(()=>{const n=rows.length;const F=rows;
+  const ft=FTYPES.map(k=>({label:k,n:rows.filter(r=>ftype(r)===k).length})).filter(x=>x.n);
+  const own=OWN.map(([k,c])=>({k,c,n:rows.filter(r=>owner(r)===k).length}));
+  const custs=new Set(rows.map(r=>r.customerId).filter(Boolean));const cb=rows.filter(r=>calledBack(r)&&!r.prevRef);const rep=cb.length;
+  const dl=rows.map(days).filter(x=>x!==''&&x!=null).map(Number);const avgDays=dl.length?dl.reduce((a,b)=>a+b,0)/dl.length:null;
+  const links={};rows.filter(r=>!r.prevRef).forEach(r=>{const nx=r.nextRef&&rows.find(x=>x.callRef===r.nextRef&&x.customerId===r.customerId);
+   let to='No call back';if(nx||r.secondReason||(r.daysBetween!=null&&r.daysBetween!=='')){const rr=r.ai?.returnReason||nx?.ai?.returnReason;to=RET.includes(rr)?rr:'Called back';}
+   const k=cat(r)+'||'+to;links[k]=(links[k]||0)+1});
+  const flows=Object.entries(links).map(([k,v])=>{const[from,to]=k.split('||');return{from,to,n:v}});
+  const pill=PILLARS.map(([k,l,name])=>{const rr=rows.filter(r=>tr(r,k));const no=rr.filter(r=>tr(r,k)==='No').length,pa=rr.filter(r=>tr(r,k)==='Partial').length;
+   return{k,l,name,rated:rr.length,no,pa,miss:rr.length?Math.round((no+pa)/rr.length*100):0,v:rr.length?Math.round(rr.reduce((a,r)=>a+pts(tr(r,k)),0)/rr.length*100):0}});
+  const tones={};rows.forEach(r=>{const t=(r.endTone||'').trim();if(t){const k=t[0].toUpperCase()+t.slice(1).toLowerCase();tones[k]=(tones[k]||0)+1}});
+  const toneList=Object.entries(tones).map(([label,n])=>({label,n})).sort((a,b)=>b.n-a.n).slice(0,7);
+  const avg=n?rows.reduce((a,r)=>a+score(r),0)/n:0;const dis=n?Math.round(rows.filter(r=>r.csat==='Dissatisfied'||/angry|hung/i.test(r.endTone||'')).length/n*100):0;
+  return{n,F,ft,own,custs:custs.size,rep,firstN:rows.filter(r=>!r.prevRef).length,avgDays,flows,pill,toneList,avg,dis,hi:rows.filter(r=>risk(r)==='High').length,top:[...ft].sort((a,b)=>b.n-a.n)[0]}},[rows]);
+ const weakest=S.n?[...S.pill].filter(p=>p.rated).sort((a,b)=>b.miss-a.miss)[0]:null;
+ const sorted=useMemo(()=>[...rows].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0)),[rows]);
+ const shown=sorted.filter(r=>(filter==='All'||(filter==='Repeat'?calledBack(r):risk(r)===filter))&&(!q||[r.callRef,r.customerId,r.firstReason,r.secondReason,r.actions,r.endTone,cat(r),r.ai?.note].join(' ').toLowerCase().includes(q.toLowerCase())));
+ const cur=rows.find(r=>r.id===sel);
+
+ /* ---- ask ---- */
+ async function doAsk(e){e&&e.preventDefault();if(!ask.trim()||!sampleRef.current)return;setAsking(true);setAnswer('');
+  const data=rows.map(r=>({id:r.callRef,customer:r.customerId,date:r.date,first:r.firstReason,second:r.secondReason,repeatOf:r.prevRef,ledTo:r.nextRef,days:days(r),csat:r.csat,tone:r.endTone,resolved:r.resolved,trust:Object.fromEntries(PILLARS.map(([k])=>[k,r.trust?.[k]?.r||''])),score:score(r),risk:risk(r),failed:failed(r),failureType:r.ai?.failureType,owner:r.ai?.owner,category:cat(r),rootCause:r.ai?.rootCause,note:r.ai?.note,recommendation:r.ai?.recommendation,actions:r.actions,promises:r.ai?.promises}));
+  try{await sampleRef.current(`You are a call-centre QA analyst. Answer the question using ONLY the call data below. Cite call IDs and counts. Be concise (under 180 words), plain text with short bullet lines if useful. If the data can't answer it, say so.
+QUESTION: ${ask}
+DATA: ${JSON.stringify(data)}`,{modelTier:'default',cache:false,onText:({text})=>setAnswer(text)})}catch(e){setAnswer(e&&e.code==='rate_limited'?'Claude is busy right now; try again in a minute.':'The answer didn’t come back; try again.')}setAsking(false)}
+
+ /* ---- export ---- */
+ async function exportXLSX(){const d=dlRef.current;if(!window.XLSX){flash('The Excel writer didn’t load; use CSV instead.',true);return}
+  const wb=XLSX.utils.book_new();const add=(name,aoa,widths)=>{const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=widths.map(w=>({wch:w}));if(aoa.length>1&&Array.isArray(aoa[0])&&aoa[0].length>2)ws['!autofilter']={ref:ws['!ref']};XLSX.utils.book_append_sheet(wb,ws,name)};
+  const sum=[['Call QA analysis'],['Exported',new Date().toLocaleString()],[],['Failed calls',S.n],['Customers who called back',S.rep],['Called back (%)',S.firstN?Math.round(S.rep/S.firstN*100):0],['Average days to call back',S.avgDays==null?'':+S.avgDays.toFixed(1)],['Average TRUST score (/5)',+S.avg.toFixed(2)],['Left dissatisfied or angry (%)',S.dis],[],
+   ['TRUST pillar','Missed on (% of failed calls)','No','Partial','Rated calls'],...S.pill.map(p=>[p.name,p.miss,p.no,p.pa,p.rated]),[],['Customer reaction','Calls'],...S.toneList.map(x=>[x.label,x.n]),[],['Failure type','Calls'],...S.ft.map(x=>[x.label,x.n]),[],['Owner of the fix','Failed calls'],...S.own.map(o=>[o.k,o.n])];
+  if(insight){sum.push([],['Claude’s findings'],[insight.headline||'']);[['Patterns','patterns'],['What drives repeat calls','repeatDrivers'],['What to change','actions'],['Watch list','watch']].forEach(([t,k])=>{if(insight[k]?.length){sum.push([t]);insight[k].forEach(x=>sum.push(['• '+x]))}})}
+  add('Summary',sum,[44,24,24,26]);
+  const H=['Date','Call ID / Ref','Customer ID','Channel','Previous Call','Days Between Calls','Category','First Call Reason','Second Call Reason',...PILLARS.map(p=>p[1]),'TRUST Score (/5)','CSAT Status','Customer Reaction / End Tone','Resolved on Call?','Failure Type','Why it came back','Root Cause','Fix Owner','Repeat Call Risk','Risk Reason','Agent Actions & Promises Made','What Would Have Been Better','Call Note','How the First Call Led Here','Recommendation'];
+  const line=r=>[r.date,r.callRef,r.customerId,r.channel,r.prevRef||r.prevDate||'',days(r)===''?'':Number(days(r)),cat(r),r.firstReason,r.secondReason,...PILLARS.map(([k])=>r.trust?.[k]?.r||''),score(r),r.csat,r.endTone,r.resolved,ftype(r),r.ai?.returnReason||'',r.ai?.rootCause||'',owner(r),RISK[risk(r)],r.ai?.riskWhy||'',r.actions,r.better,r.ai?.note||'',r.ai?.linkNote||'',r.ai?.recommendation||''];
+  const W=[11,13,12,9,12,9,18,30,30,12,10,12,13,14,9,12,16,12,14,22,36,16,18,40,40,40,44,44,44];
+  add('Failed calls',[H,...sorted.map(line)],W);add('High risk',[H,...sorted.filter(r=>risk(r)==='High').map(line)],W);
+  if(insight?.fixCards?.length)add('Fix cards',[['Category','Main failure','Model line for agents','Checklist','Self-service FAQ'],...insight.fixCards.map(c=>[c.title,c.failure,c.script,(c.checklist||[]).join(' • '),c.faq])],[18,22,60,60,60]);
+  const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+  if(!d){if(isWeb()){saveBlob(`call-qa-analysis-${today()}.xlsx`,out,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');flash('Excel analysis downloaded.');return}flash('Downloads aren’t available in this view. Open the tracker in a browser to save the Excel file.',true);return}
+  try{await d.save({filename:`call-qa-analysis-${today()}.xlsx`,data:out});flash('Excel analysis saved.')}catch(e){if(e&&e.code!=='declined')flash('The Excel file couldn’t be saved here ('+(e.code||'error')+').',true)}}
+ async function exportCSV(){const H=['Date','Call ID','Customer ID','Category','First Call Reason','Second Call Reason','T','R','U','S','T (Think Forward)','TRUST Score','CSAT','End Tone','Failure Type','Owner','Risk','Call Note','Recommendation'];
+  const c=v=>{v=String(v??'');return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const csv=[H.join(','),...sorted.map(r=>[r.date,r.callRef,r.customerId,cat(r),r.firstReason,r.secondReason,...PILLARS.map(([k])=>r.trust?.[k]?.r||''),score(r),r.csat,r.endTone,ftype(r),owner(r),risk(r),r.ai?.note||'',r.ai?.recommendation||''].map(c).join(','))].join('\r\n');
+  if(isWeb()){saveBlob(`call-qa-tracker-${today()}.csv`,'\ufeff'+csv,'text/csv;charset=utf-8');flash('CSV downloaded.');return}
+  const d=dlRef.current;if(d){try{await d.save({filename:`call-qa-tracker-${today()}.csv`,data:'﻿'+csv});flash('CSV saved.');return}catch(e){if(e&&e.code==='declined')return}}
+  try{await navigator.clipboard.writeText(csv);flash('Download isn’t available here, so the CSV was copied.')}catch(e){flash('Couldn’t export from this view.',true)}}
+ async function backup(){const data=JSON.stringify({app:'call-qa-tracker',version:1,saved:new Date().toISOString(),calls:rows,insight},null,1);const name=`call-qa-backup-${today()}.json`;
+  if(isWeb()){saveBlob(name,data,'application/json');flash('Backup downloaded. Keep it somewhere safe.');return}
+  const d=dlRef.current;if(!d){flash('Downloads aren’t available in this view.',true);return}try{await d.save({filename:name,data});flash('Backup saved.')}catch(e){}}
+ async function restore(file){if(!file)return;try{const j=JSON.parse(await file.text());if(!Array.isArray(j.calls))throw 0;
+  const ids=new Set(rowsRef.current.map(r=>r.id));const add=j.calls.filter(r=>r&&r.id&&!ids.has(r.id));commit([...rowsRef.current,...add]);if(j.insight&&!insight)saveInsight(j.insight);
+  flash(`Restored ${add.length} call${add.length===1?'':'s'} from the backup${j.calls.length-add.length?` (${j.calls.length-add.length} already here)`:''}.`)}catch(e){flash('That file isn’t a tracker backup.',true)}}
+ async function copyHeaders(){try{await navigator.clipboard.writeText(['Date','Call ID / Ref','Customer ID','Channel','Previous Call Date','Days Between Calls','First Call Reason','Second Call Reason',...PILLARS.map(p=>p[1]),'TRUST Score','CSAT Status','Customer Reaction / End Tone','Resolved on Call?','Agent Actions & Promises Made','Promise Due Date','Escalated To','What Would Have Been Better','Repeat Call Risk (optional)','Call Notes / Transcript'].join('\t'));flash('Template headers copied: paste them into row 1 of your sheet.')}catch(e){flash('Copy was blocked by the browser.',true)}}
+
+ const head=S.n?(weakest&&weakest.miss?`${S.n} failed call${S.n>1?'s':''}: ${weakest.name} was missed on ${weakest.miss}% of them`:`${S.n} failed calls tracked`):'Find out why calls fail, and fix it';
+ const ownTotal=S.own.reduce((a,o)=>a+o.n,0);
+
+ return html`
+ <header class="band top"><div class="wrap">
+  <div class="topbar"><div class="brand"><i aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="7" rx="1.5"/><rect x="17" y="13" width="4" height="7" rx="1.5"/></svg></i>Call QA Tracker</div>
+   <div class="theme" role="group" aria-label="Theme">
+    <button aria-pressed=${theme==='light'} onClick=${()=>pickTheme('light')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Light</button>
+    <button aria-pressed=${theme==='dark'} onClick=${()=>pickTheme('dark')}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>Dark</button>
+   </div></div>
+  <h1>${head}</h1>
+  <p class="sub">${insight?.headline&&S.n?insight.headline:'Upload an Excel sheet of failed calls, call records, or both. Claude scores every call on TRUST, explains why it failed and what to change.'}</p>
+  <div class="kpis">
+   <div class="kpi"><b><${Num} v=${S.n}/></b><span>Failed calls${S.custs?` · ${S.custs} customers`:''}</span></div>
+   <div class="kpi hot"><b><${Num} v=${S.n?Math.round(S.rep/Math.max(1,S.firstN)*100):NaN} suf="%"/></b><span>Called back</span></div>
+   <div class="kpi"><b><${Num} v=${S.avgDays==null?NaN:S.avgDays} dec=${1}/></b><span>Avg days to call back</span></div>
+   <div class="kpi"><b><${Num} v=${S.n?S.avg:NaN} dec=${1} suf="/5"/></b><span>Average TRUST</span></div>
+   <div class="kpi hot"><b><${Num} v=${S.n?S.dis:NaN} suf="%"/></b><span>Left dissatisfied or angry</span></div>
+   <div class="kpi"><b style=${{fontSize:'clamp(18px,2vw,24px)',whiteSpace:'normal'}}>${S.top?S.top.label:'–'}</b><span>Most common failure</span></div>
+  </div>
+  <div class="pillars" aria-label="How often each TRUST pillar was missed">${S.pill.map(p=>html`<div class="pl" key=${p.k}><strong>${p.rated?p.miss+'%':'–'}</strong> missed · ${p.name}<div class="tr"><i style=${{width:p.miss+'%'}}></i></div></div>`)}</div>
+ </div></header>
+ <nav class="nav scroll" aria-label="Sections"><a href="#add">Add data</a><a href="#failed">Why calls failed</a><a href="#flow">Reason flow</a><a href="#fixes">Findings & fix cards</a><a href="#ask">Ask your data</a><a href="#calls">Calls & notes</a></nav>
+
+ <section class="band" id="add"><div class="wrap">
+  <div class="sec-h"><div><h2>Add data</h2><p>Failed calls only. Use the Excel template, call records, or both: either one is enough on its own.</p></div></div>
+  <div class="tabs" role="tablist">
+   <button role="tab" aria-selected=${tab==='up'} onClick=${()=>setTab('up')}>Upload files</button>
+   <button role="tab" aria-selected=${tab==='log'} onClick=${()=>setTab('log')}>Log one call</button>
+   <button role="tab" aria-selected=${tab==='xl'} onClick=${()=>setTab('xl')}>Paste rows</button>
+  </div>
+  ${tab==='up'?html`<div class="form">
+   <label class=${'drop'+(drag?' on':'')} onDragOver=${e=>{e.preventDefault();setDrag(true)}} onDragLeave=${()=>setDrag(false)} onDrop=${e=>{e.preventDefault();setDrag(false);onFiles([...e.dataTransfer.files])}}>
+    <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span><b>Drop your Excel sheet, your call records, or both, here, or tap to choose</b>
+    <span>Excel (.xlsx, .csv) for the failed-calls sheet · call records as text (.txt, .vtt, .srt): one file per call, or many separated by a line of ---. Audio files can’t be read here.</span>
+    <input type="file" multiple accept=".xlsx,.xls,.csv,.txt" onChange=${e=>{onFiles([...e.target.files]);e.target.value=''}}/>
+   </label>
+   <div class="row" style=${{gap:'18px'}}>
+    <label class="ck"><input type="checkbox" checked=${replace} onChange=${e=>setReplace(e.target.checked)}/>Replace the calls already here</label>
+    <label class="ck"><input type="checkbox" checked=${dayFirst} onChange=${e=>setDayFirst(e.target.checked)}/>Typed dates are day/month/year</label>
+    ${web?html`<a class="btnlike" href="templates/failed-calls-template.xlsx" download>Download Excel template</a>`:html`<button onClick=${copyHeaders}>Copy template headers</button>`}
+   </div>
+   <div class="row">${rows.some(r=>String(r.id).startsWith('demo-'))?html`<button onClick=${clearDemo}>Remove the demo calls</button>`:html`<button class="pri" onClick=${loadDemo}>Load 6 demo failed calls (already analysed)</button>`}<span class="hint" style=${{margin:0}}>Synthetic UK mobile and broadband calls, for trying the dashboard.</span></div>
+  </div>`
+  :tab==='log'?html`<div><${CallForm} d=${draft} set=${setDraft}/>
+   <div class="row" style=${{marginTop:'16px'}}><button class="pri" onClick=${addCall}>Save and analyse</button><button onClick=${()=>setDraft(blank(draft.date))}>Clear</button><span class="hint" style=${{margin:0}}>This call: ${score(draft)}/5 TRUST · ${RISK[risk(draft)]}</span></div></div>`
+  :html`<div class="form"><p style=${{margin:0}}>Copy rows from Excel or Sheets <b>including the header row</b> and paste them here.</p>
+   <textarea class="ta" style=${{minHeight:'160px'}} aria-label="Rows pasted from a sheet" value=${sheet} onInput=${e=>setSheet(e.target.value)}></textarea>
+   ${pasted&&html`<p class="hint" style=${{margin:0}}>${pasted.rows.length} calls found · matched: ${pasted.cols.join(', ')||'none'}</p>`}
+   <div class="row"><button class="pri" disabled=${!pasted?.rows.length} onClick=${()=>{setStage({list:pasted.rows,names:['Pasted rows'],matched:0,txOnly:0,issues:[...pasted.issues,...checkRows(pasted.rows)]});setSheet('')}}>Check and import</button></div></div>`}
+  ${stage&&html`<div class="stage" style=${{marginTop:'16px'}} role="region" aria-label="Import check">
+   <b>${stage.list.length} call${stage.list.length===1?'':'s'} ready from ${stage.names.join(', ')}</b>
+   <span class="hint" style=${{margin:0}}>${stage.matched?`${stage.matched} transcripts matched to sheet rows by Call ID. `:''}${stage.txOnly?`${stage.txOnly} transcripts without a sheet row will be scored by Claude from the transcript alone. `:''}${replace?'Existing calls will be replaced.':'Calls with the same Call ID and date are updated, not duplicated.'}</span>
+   ${stage.issues.length?html`<div><b style=${{fontSize:'14px'}}>Data checks: ${stage.issues.length} thing${stage.issues.length>1?'s':''} to look at</b><ul class="issues">${stage.issues.slice(0,40).map((x,i)=>html`<li key=${i}>${x}</li>`)}</ul></div>`:html`<span class="p ok" style=${{justifySelf:'start'}}>Data checks passed</span>`}
+   <div class="row"><button class="pri" disabled=${!stage.list.length} onClick=${importStage}>Import${canAI?' and analyse':''}</button><button onClick=${()=>setStage(null)}>Cancel</button></div></div>`}
+  ${prog&&html`<div class="msg" role="status">${prog.t}<div class="prog" style=${{marginTop:'8px'}}><i style=${{width:Math.round(prog.f*100)+'%'}}></i></div></div>`}
+  ${msg&&html`<div class=${'msg'+(msg.err?' err':'')} role="status">${msg.t}</div>`}
+ </div></section>
+
+ <section class="band" id="failed" style=${{paddingTop:0}}><div class="wrap">
+  <div class="sec-h"><div><h2>Why calls failed</h2><p>Every call here is a failed call. This shows how they failed, which TRUST pillar broke, how customers reacted, and who must change.</p></div>
+   ${canAI&&S.n?html`<button disabled=${!!prog} onClick=${()=>analyseCalls(rows.filter(r=>!r.ai).map(r=>r.id))}>${rows.some(r=>!r.ai)?`Analyse ${rows.filter(r=>!r.ai).length} with Claude`:'Re-run overall analysis'}</button>`:null}</div>
+  ${S.n?html`<div class="grid">
+   <div class="box c4"><h3>Did they call back?</h3><p class="cap">${S.rep} of ${S.firstN} customers called again</p>
+    <div class="ringw"><${Ring} part=${S.rep} total=${S.firstN} label="called back"/><ul>
+     <li><span class="dot" style=${{background:'var(--red)'}}></span>Called back: ${S.rep}</li><li><span class="dot" style=${{background:'var(--skyd)'}}></span>No call back recorded: ${S.firstN-S.rep}</li>
+     <li>Average gap: ${S.avgDays==null?'–':S.avgDays.toFixed(1)+' days'}</li></ul></div></div>
+   <div class="box c4"><h3>How they failed</h3><p class="cap">Failure type${rows.some(r=>!r.ai)?' (from Claude, or from rules where Claude hasn’t analysed yet)':''}</p><${Bars} items=${S.ft} color="var(--red)"/></div>
+   <div class="box c4"><h3>Who must change</h3><p class="cap">Owner of the fix</p>
+    ${ownTotal?html`<div class="stack" role="img" aria-label=${S.own.map(o=>`${o.k} ${o.n}`).join(', ')}>${S.own.filter(o=>o.n).map(o=>html`<i key=${o.k} style=${{width:o.n/ownTotal*100+'%',background:o.c}} title=${`${o.k}: ${o.n}`}></i>`)}</div>
+     <div class="legend">${S.own.map(o=>html`<span key=${o.k}><span class="dot" style=${{background:o.c}}></span>${o.k} · ${o.n}</span>`)}</div>`:null}
+    <p class="hint">Agent = coaching and scripts · Process = team, SLA or escalation route · Product/policy = rules, billing, self-service.</p></div>
+   <div class="box c7"><h3>Which pillar broke</h3><p class="cap">Share of failed calls where each pillar was No or Partial</p>
+    ${S.pill.map(p=>html`<div class="hb" key=${p.k} title=${`${p.name}: No ${p.no}, Partial ${p.pa}, of ${p.rated} rated`}><span>${p.l}</span><b>${p.rated?p.miss+'%':'not rated'}</b>
+     <div class="t" style=${{display:'flex',gap:'2px',background:'var(--skyd)'}}>${p.rated?html`<i style=${{width:p.no/p.rated*100+'%',background:'var(--red)'}}></i><i style=${{width:p.pa/p.rated*100+'%',background:'#e0b400'}}></i>`:null}</div></div>`)}
+    <div class="legend"><span><span class="dot" style=${{background:'var(--red)'}}></span>No</span><span><span class="dot" style=${{background:'#e0b400'}}></span>Partial</span></div>
+    <p class="hint">Coach the longest bar first: it’s the pillar most failed calls have in common.</p></div>
+   <div class="box c5"><h3>How customers reacted</h3><p class="cap">End tone on the failed call</p>
+    ${S.toneList.length?html`<${Bars} items=${S.toneList} color="var(--o1)"/>`:html`<p class="hint">Add “Customer Reaction / End Tone” to see this.</p>`}</div>
+  </div>`:html`<div class="box"><p class="hint" style=${{margin:0}}>No calls yet. Upload your sheet or call records above.</p></div>`}
+ </div></section>
+
+ <section class="band" id="flow" style=${{paddingTop:0}}><div class="wrap"><div class="box">
+  <h3>First call reason → second call</h3><p class="cap">Left: why customers first called. Right: whether they called again, and why. Band width = number of customers.</p>
+  ${S.flows.length?html`<${Flow} links=${S.flows}/>`:html`<p class="hint">Needs calls with a first call reason.</p>`}
+  <div class="legend" style=${{marginTop:'8px'}}>${['No call back','Issue still not fixed','Promise not kept','New issue from first fix','Called back'].map(k=>html`<span key=${k}><span class="dot" style=${{background:RETC[k]}}></span>${k}</span>`)}</div>
+ </div></div></section>
+
+ <section class="band" id="fixes" style=${{paddingTop:0}}><div class="wrap">
+  <div class="sec-h"><div><h2>Findings & fix cards</h2><p>Claude’s read of all your failed calls: the main finding, what to change, and a ready-made fix per call reason.</p></div>
+   ${canAI&&S.n?html`<button disabled=${!!prog} onClick=${async()=>{setProg({t:'Claude is re-reading all calls…',f:.5});await analyseAll();setProg(null)}}>Re-run findings</button>`:null}</div>
+  ${insight?html`<${Findings} ins=${insight}/>${insight.fixCards?.length?html`<${FixCards} cards=${insight.fixCards}/>`:null}`
+  :html`<div class="box"><p class="hint" style=${{margin:0}}>${canAI?'Findings appear after your first import.':web?'Claude findings need the Claude analysis switched on for this website (see the README). Charts above still work.':'Findings need Claude access in this view.'}</p></div>`}
+ </div></section>
+
+ <section class="band" id="ask" style=${{paddingTop:0}}><div class="wrap">
+  <div class="sec-h"><div><h2>Ask your data</h2><p>Ask anything about these calls; Claude answers from the tracker only.</p></div></div>
+  ${canAI?html`<form class="ask" onSubmit=${doAsk}><input class="search" style=${{width:'100%'}} aria-label="Question" placeholder="e.g. Why did refund calls fail? Which promises are most often broken?" value=${ask} onInput=${e=>setAsk(e.target.value)}/><button class="pri" disabled=${asking||!ask.trim()||!S.n}>${asking?'Thinking…':'Ask'}</button></form>
+   <div class="quick" style=${{marginTop:'10px'}}>${['Why did repeat calls happen?','Which pillar should we coach first?','Which customers should we call back today?'].map(x=>html`<button key=${x} type="button" onClick=${()=>setAsk(x)}>${x}</button>`)}</div>
+   ${answer&&html`<div class="answer" aria-live="polite">${answer}</div>`}`:html`<div class="box"><p class="hint" style=${{margin:0}}>${web?'Needs the Claude analysis switched on for this website (see the README).':'Needs Claude access in this view.'}</p></div>`}
+ </div></section>
+
+ <section class="band" id="calls" style=${{paddingTop:0}}><div class="wrap">
+  <div class="sec-h"><div><h2>Calls & notes</h2><p>Every call with Claude’s note, how the first call led to the second, and the recommendation. Tap a call to open it.</p></div>
+   <div class="row"><button class="pri" disabled=${!S.n} onClick=${exportXLSX}>Export Excel analysis</button><button disabled=${!S.n} onClick=${exportCSV}>Export CSV</button><button disabled=${!S.n} onClick=${backup}>Back up</button><label class="btnlike">Restore<input type="file" accept=".json" onChange=${e=>{restore(e.target.files[0]);e.target.value=''}}/></label></div></div>
+  <div class="bar"><div class="chips" role="group" aria-label="Filter calls">
+    ${[['All',S.n],['Repeat',rows.filter(calledBack).length],['High',rows.filter(r=>risk(r)==='High').length],['Medium',rows.filter(r=>risk(r)==='Medium').length],['Low',rows.filter(r=>risk(r)==='Low').length]].map(([k,c])=>html`<button key=${k} class="chip" aria-pressed=${filter===k} onClick=${()=>setFilter(k)}>${k==='High'||k==='Medium'||k==='Low'?k+' risk':k==='Repeat'?'Called back':k} (${c})</button>`)}</div>
+   <input class="search" type="search" placeholder="Search calls, reasons, notes…" aria-label="Search calls" value=${q} onInput=${e=>setQ(e.target.value)}/></div>
+  ${cur&&html`<${Detail} key=${cur.id} r=${cur} rows=${rows} commit=${commit} analyse=${id=>analyseCalls([id])} canAI=${canAI} close=${()=>setSel(null)} flash=${flash} open=${id=>setSel(id)}/>`}
+  ${shown.length?html`<div class="calls" style=${{marginTop:'14px'}}>${shown.map(r=>html`<button key=${r.id} class=${'callc'+(r.id===sel?' sel':'')} aria-expanded=${r.id===sel} onClick=${()=>{setSel(r.id===sel?null:r.id);if(r.id!==sel)setTimeout(()=>document.getElementById('detail')?.scrollIntoView({behavior:'smooth',block:'start'}),60)}}>
+    <div><b>${r.callRef}</b> <span class="meta">${fmtD(r.date)}${r.customerId?' · '+r.customerId:''}${r.prevRef?' · repeat of '+r.prevRef:''}${r.nextRef?' · led to '+r.nextRef:''}</span>
+     <div style=${{marginTop:'2px'}}>${r.secondReason||r.firstReason||r.ai?.reason||'No reason given'}</div>
+     ${r.ai?.note&&html`<div class="meta" style=${{marginTop:'4px'}}>${r.ai.note}</div>`}</div>
+    <div class="sc">${score(r)}<span class="meta">/5</span></div>
+    <div class="tags"><span class="p bad">${ftype(r)}</span>${r.csat&&html`<span class=${'p '+r.csat}>${r.csat}</span>`}<span class=${'p '+risk(r)}>${risk(r)} risk</span><span class="p Passed">${cat(r)}</span>${!r.ai&&html`<span class="p Passed">${prog?'Analysing…':'Rule-based, not yet analysed by Claude'}</span>`}</div>
+   </button>`)}</div>`:html`<div class="box" style=${{marginTop:'14px'}}><p class="hint" style=${{margin:0}}>${S.n?'No calls match.':'No calls yet.'}</p></div>`}
+  <p class="hint">${mode==='db'?'Everything is saved in this tracker and stays between visits.':(web?'Saved in this browser on this device. Use “Back up” to keep a copy or move it to another computer.':'Saved in this browser only.')} TRUST score: Yes 1, Partial 0.5. Ratings marked “by Claude” came from the transcript; yours are never overwritten.</p>
+ </div></section>`;
+}
+
+function Detail({r,rows,commit,analyse,canAI,close,flash,open}){
+ const [edit,setEdit]=useState(false);const [d,setD]=useState(r);useEffect(()=>setD(r),[r]);
+ const prev=r.prevRef&&rows.find(x=>x.callRef===r.prevRef&&x.customerId===r.customerId),next=r.nextRef&&rows.find(x=>x.callRef===r.nextRef&&x.customerId===r.customerId);
+ const first=prev||r,second=prev?r:next;
+ const save=()=>{commit(rows.map(x=>x.id===d.id?d:x));setEdit(false);flash('Changes saved.')};
+ const del=()=>{commit(rows.filter(x=>x.id!==r.id),[r.id]);close()};
+ const NoteBox=({c,label})=>html`<div class="note"><b>${label}: ${c.callRef} · ${fmtD(c.date)}</b>
+  <p class="hint" style=${{marginTop:0}}>${c===second?(c.secondReason||c.firstReason):c.firstReason}${c.endTone?' · ended '+c.endTone.toLowerCase():''}${' · '+score(c)+'/5'}</p>
+  <p>${c.ai?.note||c.ai?.summary||'Not analysed by Claude yet.'}</p>${c.ai?.linkNote&&html`<p><b style=${{display:'inline'}}>How the first call led here:</b> ${c.ai.linkNote}</p>`}
+  ${c.id!==r.id&&html`<button style=${{marginTop:'8px',minHeight:'36px'}} onClick=${()=>open(c.id)}>Open ${c.callRef}</button>`}</div>`;
+ return html`<article class="det" id="detail" aria-label=${'Call '+r.callRef}>
+  <div class="bar"><h2>${r.callRef} · ${score(r)}/5 TRUST</h2><div class="row">
+   ${canAI&&html`<button onClick=${()=>analyse(r.id)}>${r.ai?'Re-analyse':'Analyse'} with Claude</button>`}<button onClick=${()=>setEdit(!edit)}>${edit?'Stop editing':'Edit'}</button><button onClick=${close}>Close</button></div></div>
+  <div class="row"><span class="p bad">${ftype(r)}</span>${r.csat&&html`<span class=${'p '+r.csat}>${r.csat}</span>`}<span class=${'p '+risk(r)}>${RISK[risk(r)]}</span>${owner(r)&&html`<span class="p Passed">Fix owner: ${owner(r)}</span>`}${r.ai?.sentiment&&html`<span class="hint" style=${{margin:0}}>${r.ai.sentiment}</span>`}</div>
+  ${r.ai?.summary&&html`<h3>Summary</h3><p>${r.ai.summary}</p>`}
+  ${second?html`<h3>First call and second call</h3><div class="notes"><${NoteBox} c=${first} label="First call"/><${NoteBox} c=${second} label="Second call"/></div>`
+   :r.secondReason||(r.daysBetween!=null&&r.daysBetween!=='')?html`<h3>First call and second call</h3><div class="notes">
+    <div class="note"><b>First call: ${r.callRef} · ${fmtD(r.date)}</b><p class="hint" style=${{marginTop:0}}>${r.firstReason||''}${r.endTone?' · ended '+r.endTone.toLowerCase():''} · ${score(r)}/5</p><p>${r.ai?.note||'Not analysed by Claude yet.'}</p></div>
+    <div class="note"><b>Second call${days(r)!==''?`: ${days(r)} day${days(r)==1?'':'s'} later`:''}</b><p class="hint" style=${{marginTop:0}}>${r.secondReason||'Reason not given'}</p><p>${r.ai?.linkNote||(r.ai?'':'Claude will explain how the first call led here once it has analysed this call.')}</p></div></div>`
+   :html`<h3>Call note</h3><p>${r.ai?.note||'Not analysed by Claude yet.'}</p>`}
+  ${r.ai&&html`<h3>Why it failed and how to improve</h3>
+   ${r.ai.rootCause&&html`<p><b>Root cause:</b> ${r.ai.rootCause}${r.ai.preventable?` (preventable: ${r.ai.preventable})`:''}</p>`}
+   ${r.ai.returnReason&&html`<p><b>Why the customer came back:</b> ${r.ai.returnReason}</p>`}
+   ${r.ai.riskWhy&&html`<p><b>Repeat-call risk:</b> ${r.ai.riskWhy}</p>`}
+   <div class="note" style=${{marginTop:'10px',borderColor:'var(--sky)'}}><b>Recommendation</b>${r.ai.recommendation}</div>`}
+  <h3>TRUST audit</h3>
+  <ul class="audit">${PILLARS.map(([k,l])=>{const t=r.trust?.[k]||{};return html`<li key=${k}><strong>${l}</strong><span>${t.r?html`<span class=${'p '+t.r}>${t.r}</span>`:'–'}</span><span>${t.why||''}${t.byAI?html` <span class="hint">(rated by Claude)</span>`:''}</span></li>`})}</ul>
+  <h3>What the agent did</h3><p>${r.actions||'–'}</p>${r.better&&html`<p><b>What would have been better:</b> ${r.better}</p>`}
+  ${r.ai?.promises?.length?html`<p><b>Promises:</b> ${r.ai.promises.map(p=>p.text+(p.due?` (due ${fmtD(p.due)})`:' (no date)')).join('; ')}</p>`:null}
+  ${r.transcript&&html`<details style=${{marginTop:'12px'}}><summary>Transcript / notes</summary><pre class="tr">${r.transcript}</pre></details>`}
+  ${edit&&html`<div style=${{marginTop:'18px'}}><${CallForm} d=${d} set=${setD}/><div class="row" style=${{marginTop:'14px'}}><button class="pri" onClick=${save}>Save changes</button>${canAI&&html`<button onClick=${()=>{save();analyse(d.id)}}>Save and re-analyse</button>`}<button onClick=${del}>Delete this call</button></div></div>`}
+ </article>`;
+}
+
+ReactDOM.createRoot(document.getElementById('app')).render(html`<${App}/>`);
+}
+</script>
+</body>
+</html>

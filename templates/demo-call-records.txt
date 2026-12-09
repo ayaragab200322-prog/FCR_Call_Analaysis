@@ -1,0 +1,119 @@
+Call ID: VQ-1001
+Customer ID: CU-5101
+Date: 2026-11-30
+Agent: Thanks for calling customer services, this is Priya. How can I help?
+Customer: My broadband's been down since last night. No internet at all, the router light is red.
+Agent: Sorry to hear that. Can I take your account number?
+Customer: It's 5101.
+Agent: Thanks. I'll run a line test now... Okay, there's a fault showing on the line outside your home.
+Customer: So what happens now? I work from home.
+Agent: I've raised a ticket with our engineering team. They'll be in touch with you.
+Customer: When? Today?
+Agent: I can't see their schedule, but they're usually quick.
+Customer: Usually quick... okay. And I just wait?
+Agent: Yes, they'll call you to arrange it. Anything else I can help with?
+Customer: I suppose not. Thanks.
+
+[Second call, 2026-12-03]
+Agent: Customer services, you're speaking with Tom.
+Customer: I called on Sunday about my broadband. Nobody has contacted me and I still have no internet.
+Agent: I'm really sorry, I can see your call on Sunday and the ticket. You shouldn't have had to chase this.
+Customer: I've been using my phone hotspot for three days.
+Agent: Let me fix that now. I'm booking the engineer directly: the earliest slot is this Friday, 5 December, between 8am and 1pm. Does that work?
+Customer: Yes, Friday works.
+Agent: Booked. You'll get an SMS confirmation in a minute. I'm also sending you a 4G backup hub, it'll arrive tomorrow, so you can work until Friday.
+Customer: Oh, that helps a lot.
+Agent: And I've added three days' credit for the time you've been without service. If the engineer doesn't arrive by 1pm Friday, call us and quote reference VQ-1002 and we'll escalate same day.
+Customer: Thank you, that's much better.
+
+---
+Call ID: VQ-1003
+Customer ID: CU-5102
+Date: 2026-12-01
+Agent: Hello, customer services, Amira speaking.
+Customer: My bill is 64 pounds higher than usual. It says roaming. I thought I had roaming included.
+Agent: Let me look... I can see you were in France for four days. Your roaming add-on wasn't active on the account, so it charged daily rates.
+Customer: Nobody told me it wasn't active.
+Agent: I understand. As a one-off I can credit the full 64 pounds.
+Customer: Great. When will I see it?
+Agent: It'll show on your account in 24 to 48 hours.
+Customer: Brilliant, thank you so much.
+
+[Second call, 2026-12-06]
+Agent: Customer services, Ben speaking.
+Customer: I was promised a 64 pound credit on Monday. My direct debit goes out on Monday for the full amount and there's no credit on the bill.
+Agent: The credit is applied, it'll show on your next bill.
+Customer: I was told 24 to 48 hours. Nobody said next bill.
+Agent: That's how credits work, they go on the next bill.
+Customer: So I pay 64 pounds I shouldn't, and wait a month?
+Agent: The direct debit is already scheduled, there's nothing I can do about that.
+Customer: That's ridiculous. Your colleague told me something different.
+Agent: I can only go by the system. Is there anything else?
+Customer: No. I'll be looking at other providers.
+
+---
+Call ID: VQ-1007
+Customer ID: CU-5105
+Date: 2026-11-28
+Agent: Customer services, Jake speaking.
+Customer: I cancelled my broadband last month and I've been charged after that. I want my money back.
+Agent: Let me see... yes, there's a 38 pound overpayment on the closed account.
+Customer: So you'll refund it?
+Agent: Refunds are done by our finance team, not us. I'll pass it to them.
+Customer: How long does that take?
+Agent: It can take a while, finance has its own process.
+Customer: A while? A week? A month?
+Agent: I can't say, it's down to them.
+Customer: Right. Fine.
+
+[Second call, 2026-12-05]
+Agent: Customer services, Sara speaking.
+Customer: I called a week ago about a 38 pound refund. Nothing has arrived.
+Agent: I can see the note. It's with finance.
+Customer: I know it's with finance. When will I get it?
+Agent: I don't have visibility of their queue.
+Customer: Can you chase it? Escalate it?
+Agent: I can't escalate finance cases, I'm afraid.
+Customer: So nobody can tell me anything. This is the second time I've called.
+Agent: I understand, it should come through.
+Customer: Forget it. [call ended by customer]
+
+---
+Call ID: VQ-1009
+Customer ID: CU-5106
+Date: 2026-12-03
+Agent: Customer services, Kim speaking.
+Customer: I put my new SIM in this morning and I've got no signal at all.
+Agent: Okay, let's check your phone settings. Go to Settings, General, Reset, Reset Network Settings.
+Customer: Done. Still nothing.
+Agent: Now turn the phone off and on again. It can take a little while to register.
+Customer: It's restarting... still says No Service.
+Agent: Give it an hour or so after the restart, it should pick up.
+Customer: Are you sure? The old SIM worked fine.
+Agent: Yes, it should be fine after a while.
+Customer: Okay, I'll wait I suppose.
+
+[Second call, 2026-12-04]
+Agent: Customer services, Daniel speaking.
+Customer: I called yesterday, my new SIM still has no signal. I've been without a phone for a day.
+Agent: I'm sorry, let me look properly at the SIM itself... I can see the swap request never completed, so the new SIM isn't active yet. That's why the reset didn't help.
+Customer: So it wasn't my phone.
+Agent: No, it's on our side. I'm activating it now. Can you restart the phone while I hold?
+Customer: Restarting... I've got four bars!
+Agent: Great. Can you make a quick test call or send a text? ... You're all working. I've added a day's credit for the trouble.
+Customer: Thank you, that's a relief.
+
+---
+Call ID: VQ-1011
+Customer ID: CU-5107
+Date: 2026-12-04
+Agent: Customer services, Mark speaking.
+Customer: My bill is going up again in April. I'm thinking of leaving, this is the third rise.
+Agent: The price rise is in your contract terms, section 4.
+Customer: I know it's in the contract, I'm saying it's too much.
+Agent: Every customer gets the same rise, it's a fixed amount per month.
+Customer: Is there anything you can do?
+Agent: The rise applies to all plans.
+Customer: You're not really listening. I'm paying for 100GB and I use about 10.
+Agent: You can change plan online if you want.
+Customer: Okay. Thanks for nothing.
