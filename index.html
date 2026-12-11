@@ -185,6 +185,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .faq{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}.faq summary{cursor:pointer;font-weight:500;min-height:32px;color:var(--redt)}.faq p{margin:6px 0 0;max-width:75ch}
 @media(max-width:760px){.fgrid,.fixb{grid-template-columns:1fr}}
 .btnlike{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500;font-size:16px;color:var(--ink);text-decoration:none;position:relative}.btnlike:hover{border-color:var(--mute)}.btnlike input{position:absolute;width:1px;height:1px;opacity:0}.btnlike:focus-within{outline:3px solid var(--redt);outline-offset:2px}
+.resetbox{border-color:var(--red);background:var(--redd)}.resetbtn:not(:disabled):hover{border-color:var(--red);color:var(--redt)}
 pre.tr{white-space:pre-wrap;font:14px/1.6 Inter,sans-serif;background:var(--bg);border-radius:10px;padding:12px;max-height:360px;overflow:auto}
 @media(max-width:700px){.notes{grid-template-columns:1fr}.audit li{grid-template-columns:1fr}.search{width:100%}.ask{grid-template-columns:1fr}}
 </style>
@@ -449,7 +450,7 @@ function App(){
  const [stage,setStage]=useState(null);const [draft,setDraft]=useState(blank(today()));const [sheet,setSheet]=useState('');
  const [msg,setMsg]=useState(null);const [prog,setProg]=useState(null);const [sel,setSel]=useState(null);
  const [filter,setFilter]=useState('All');const [q,setQ]=useState('');const [ask,setAsk]=useState('');const [answer,setAnswer]=useState('');const [asking,setAsking]=useState(false);
- const dbRef=useRef(null),sampleRef=useRef(null),dlRef=useRef(null),rowsRef=useRef([]);const [canAI,setCanAI]=useState(false);const [web,setWeb]=useState(false);
+ const dbRef=useRef(null),sampleRef=useRef(null),dlRef=useRef(null),rowsRef=useRef([]);const [canAI,setCanAI]=useState(false);const [web,setWeb]=useState(false);const [confirmReset,setConfirmReset]=useState(false);
  rowsRef.current=rows;const flash=(t,err)=>setMsg({t,err});
 
  useEffect(()=>{
@@ -524,6 +525,10 @@ DATA:${JSON.stringify(data)}`;
   const keep=rowsRef.current.filter(r=>!String(r.id).startsWith('demo-'));commit([...keep,...d.calls]);saveInsight(d.insight);setSel(null);
   flash('6 demo failed calls loaded, already analysed by Claude: 5 with call records, 1 from the Excel sheet only. They’re synthetic UK mobile and broadband calls, not real customers.');
   setTimeout(()=>document.getElementById('failed')?.scrollIntoView({behavior:'smooth'}),200)}
+ function resetAll(){const ids=rowsRef.current.map(r=>r.id);commit([],ids);setSel(null);setStage(null);setAnswer('');setInsight(null);
+  try{localStorage.removeItem(LSI)}catch(e){}if(dbRef.current&&mode==='db')dbRef.current.doc('meta/insight').delete().catch(()=>{});
+  setConfirmReset(false);flash('Tracker reset. It’s empty and ready for your next batch of calls.')}
+ const askReset=()=>{setConfirmReset(true);setTimeout(()=>document.getElementById('resetbox')?.scrollIntoView({behavior:'smooth',block:'center'}),60)};
  function clearDemo(){const ids=rowsRef.current.filter(r=>String(r.id).startsWith('demo-')).map(r=>r.id);commit(rowsRef.current.filter(r=>!ids.includes(r.id)),ids);flash('Demo calls removed.')}
  function addCall(){if(!rated(draft)&&!draft.transcript&&!draft.firstReason){flash('Add a reason, the TRUST answers, or a transcript.',true);return}
   const r={...draft,id:uid(),createdAt:Date.now(),source:'manual'};if(!r.callRef)r.callRef='CALL-'+String(rows.length+1).padStart(3,'0');
@@ -625,7 +630,7 @@ DATA: ${JSON.stringify(data)}`,{modelTier:'default',cache:false,onText:({text})=
     <input type="file" multiple accept=".xlsx,.xls,.csv,.txt" onChange=${e=>{onFiles([...e.target.files]);e.target.value=''}}/>
    </label>
    <div class="row" style=${{gap:'18px'}}>
-    <label class="ck"><input type="checkbox" checked=${replace} onChange=${e=>setReplace(e.target.checked)}/>Replace the calls already here</label>
+    <label class="ck"><input type="checkbox" checked=${replace} onChange=${e=>setReplace(e.target.checked)}/>Start fresh: remove the calls already here when I upload</label>
     <label class="ck"><input type="checkbox" checked=${dayFirst} onChange=${e=>setDayFirst(e.target.checked)}/>Typed dates are day/month/year</label>
     ${web?html`<a class="btnlike" href="templates/failed-calls-template.xlsx" download>Download Excel template</a>`:html`<button onClick=${copyHeaders}>Copy template headers</button>`}
    </div>
@@ -637,6 +642,11 @@ DATA: ${JSON.stringify(data)}`,{modelTier:'default',cache:false,onText:({text})=
    <textarea class="ta" style=${{minHeight:'160px'}} aria-label="Rows pasted from a sheet" value=${sheet} onInput=${e=>setSheet(e.target.value)}></textarea>
    ${pasted&&html`<p class="hint" style=${{margin:0}}>${pasted.rows.length} calls found · matched: ${pasted.cols.join(', ')||'none'}</p>`}
    <div class="row"><button class="pri" disabled=${!pasted?.rows.length} onClick=${()=>{setStage({list:pasted.rows,names:['Pasted rows'],matched:0,txOnly:0,issues:[...pasted.issues,...checkRows(pasted.rows)]});setSheet('')}}>Check and import</button></div></div>`}
+  <div class="row" style=${{marginTop:'14px'}}><button class="resetbtn" disabled=${!rows.length&&!insight} onClick=${askReset}>Reset tracker</button><span class="hint" style=${{margin:0}}>${rows.length?`Clears all ${rows.length} call${rows.length===1?'':'s'} and the findings so you can start a new batch.`:'The tracker is empty.'}</span></div>
+  ${confirmReset&&html`<div class="stage resetbox" id="resetbox" style=${{marginTop:'14px'}} role="alertdialog" aria-labelledby="rst-t">
+   <b id="rst-t">Remove all ${rows.length} call${rows.length===1?'':'s'} and Claude’s findings?</b>
+   <span class="hint" style=${{margin:0}}>This can’t be undone. Back up first if you might want them again; you can load the backup later with Restore.</span>
+   <div class="row"><button onClick=${backup} disabled=${!rows.length}>Back up first</button><button class="pri" onClick=${resetAll}>Yes, reset the tracker</button><button onClick=${()=>setConfirmReset(false)}>Cancel</button></div></div>`}
   ${stage&&html`<div class="stage" style=${{marginTop:'16px'}} role="region" aria-label="Import check">
    <b>${stage.list.length} call${stage.list.length===1?'':'s'} ready from ${stage.names.join(', ')}</b>
    <span class="hint" style=${{margin:0}}>${stage.matched?`${stage.matched} transcripts matched to sheet rows by Call ID. `:''}${stage.txOnly?`${stage.txOnly} transcripts without a sheet row will be scored by Claude from the transcript alone. `:''}${replace?'Existing calls will be replaced.':'Calls with the same Call ID and date are updated, not duplicated.'}</span>
@@ -691,7 +701,7 @@ DATA: ${JSON.stringify(data)}`,{modelTier:'default',cache:false,onText:({text})=
 
  <section class="band" id="calls" style=${{paddingTop:0}}><div class="wrap">
   <div class="sec-h"><div><h2>Calls & notes</h2><p>Every call with Claude’s note, how the first call led to the second, and the recommendation. Tap a call to open it.</p></div>
-   <div class="row"><button class="pri" disabled=${!S.n} onClick=${exportXLSX}>Export Excel analysis</button><button disabled=${!S.n} onClick=${exportCSV}>Export CSV</button><button disabled=${!S.n} onClick=${backup}>Back up</button><label class="btnlike">Restore<input type="file" accept=".json" onChange=${e=>{restore(e.target.files[0]);e.target.value=''}}/></label></div></div>
+   <div class="row"><button class="pri" disabled=${!S.n} onClick=${exportXLSX}>Export Excel analysis</button><button disabled=${!S.n} onClick=${exportCSV}>Export CSV</button><button disabled=${!S.n} onClick=${backup}>Back up</button><button disabled=${!S.n} onClick=${askReset}>Reset</button><label class="btnlike">Restore<input type="file" accept=".json" onChange=${e=>{restore(e.target.files[0]);e.target.value=''}}/></label></div></div>
   <div class="bar"><div class="chips" role="group" aria-label="Filter calls">
     ${[['All',S.n],['Repeat',rows.filter(calledBack).length],['High',rows.filter(r=>risk(r)==='High').length],['Medium',rows.filter(r=>risk(r)==='Medium').length],['Low',rows.filter(r=>risk(r)==='Low').length]].map(([k,c])=>html`<button key=${k} class="chip" aria-pressed=${filter===k} onClick=${()=>setFilter(k)}>${k==='High'||k==='Medium'||k==='Low'?k+' risk':k==='Repeat'?'Called back':k} (${c})</button>`)}</div>
    <input class="search" type="search" placeholder="Search calls, reasons, notes…" aria-label="Search calls" value=${q} onInput=${e=>setQ(e.target.value)}/></div>
