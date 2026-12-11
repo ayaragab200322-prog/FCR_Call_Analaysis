@@ -438,6 +438,90 @@ function FixCards({cards}){const [i,setI]=useState(0);const c=cards[Math.min(i,c
    <div class="fixb"><div><span class="lbl">What the agent should say</span><q>${c.script}</q></div>
     <div><span class="lbl">Steps on the call</span><ol class="steps">${(c.checklist||[]).map((x,j)=>html`<li key=${j}><span class="n">${j+1}</span><span>${x}</span></li>`)}</ol></div></div>
    ${c.faq?html`<details class="faq"><summary>Self-service answer for customers</summary><p>${c.faq}</p></details>`:null}</article></div>`}
+/* ---------- organised Excel export (ExcelJS) ---------- */
+async function buildWorkbook(ExcelJS,{rows,S,insight}){
+ const wb=new ExcelJS.Workbook();wb.creator='Call QA Tracker';wb.created=new Date();
+ const RED='FFE60000',INK='FF1D1D1F',MUTE='FF5F6168',LINE='FFDDDDE3',GREY='FFF2F2F5',WHITE='FFFFFFFF';
+ const fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}});
+ const font=(o={})=>({name:'Arial',size:10,color:{argb:INK},...o});
+ const thin={style:'thin',color:{argb:LINE}};const box={top:thin,bottom:thin,left:thin,right:thin};
+ const TONE={Yes:['FFD9F0E2','FF11663A'],Partial:['FFFFF3C4','FF6B5200'],No:['FFFDE5E5','FFB00000'],High:['FFFDE5E5','FFB00000'],Medium:['FFFFF3C4','FF6B5200'],Low:['FFD9F0E2','FF11663A']};
+ const lines=(text,width)=>String(text??'').split('\n').reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/Math.max(8,width*1.05))),0);
+ const dateCell=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return new Date(Date.UTC(y,m-1,d))};
+ const stamp=new Date().toLocaleString();
+
+ /* Summary */
+ const su=wb.addWorksheet('Summary',{views:[{showGridLines:false}],properties:{tabColor:{argb:RED}}});
+ su.columns=[{width:2},{width:42},{width:16},{width:14},{width:14},{width:14}];
+ const W=42+16+14*3;let r=2;
+ su.mergeCells(r,2,r,6);let c=su.getCell(r,2);c.value='Call QA analysis: failed calls';c.font=font({size:18,bold:true,color:{argb:WHITE}});c.fill=fill(RED);c.alignment={vertical:'middle',indent:1};su.getRow(r).height=36;r++;
+ su.mergeCells(r,2,r,6);c=su.getCell(r,2);c.value=`${S.n} failed call${S.n===1?'':'s'} · exported ${stamp}`;c.font=font({color:{argb:MUTE}});c.alignment={indent:1};r+=2;
+ const section=title=>{su.mergeCells(r,2,r,6);const h=su.getCell(r,2);h.value=title;h.font=font({size:12,bold:true,color:{argb:RED}});h.border={bottom:{style:'medium',color:{argb:RED}}};su.getRow(r).height=20;r++};
+ const table=(head,data)=>{const hr=su.getRow(r);head.forEach((h,i)=>{const x=hr.getCell(2+i);x.value=h;x.font=font({bold:true});x.fill=fill(GREY);x.border=box;x.alignment={vertical:'middle',horizontal:i?'center':'left',wrapText:true}});hr.height=18;r++;
+  data.forEach(row=>{const rr=su.getRow(r);row.forEach((v,i)=>{const x=rr.getCell(2+i);const val=v&&typeof v==='object'&&'v' in v?v:{v};x.value=val.v;if(val.fmt)x.numFmt=val.fmt;x.font=font();x.border=box;x.alignment={vertical:'top',horizontal:i?'center':'left',wrapText:true};
+   if(typeof val.v==='string'&&TONE[val.v]){x.fill=fill(TONE[val.v][0]);x.font=font({bold:true,color:{argb:TONE[val.v][1]}})}});r++});r++};
+ const pct=v=>({v,fmt:'0%'});
+ section('Headline figures');
+ table(['Measure','Value'],[['Failed calls',S.n],['Customers who called back',S.rep],['Called back (share of customers)',pct(S.firstN?S.rep/S.firstN:0)],
+  ['Average days to call back',S.avgDays==null?'–':{v:+S.avgDays.toFixed(1),fmt:'0.0'}],['Average TRUST score (out of 5)',{v:+S.avg.toFixed(1),fmt:'0.0'}],
+  ['Left dissatisfied or angry',pct(S.dis/100)],['Most common failure',S.top?S.top.label:'–']]);
+ section('TRUST pillars: how often each was missed');
+ table(['Pillar','Missed','No','Partial','Rated calls'],S.pill.map(p=>[p.name,pct(p.miss/100),p.no,p.pa,p.rated]));
+ section('How the calls failed');
+ table(['Failure type','Calls','Share'],S.ft.map(x=>[x.label,x.n,pct(S.n?x.n/S.n:0)]));
+ section('Who must change');
+ table(['Owner of the fix','Calls','Share'],S.own.map(o=>[o.k,o.n,pct(S.n?o.n/S.n:0)]));
+ if(S.toneList.length){section('How customers reacted');table(['End tone','Calls','Share'],S.toneList.map(x=>[x.label,x.n,pct(S.n?x.n/S.n:0)]))}
+ if(insight){section('Claude’s findings');
+  const para=(text,o={})=>{su.mergeCells(r,2,r,6);const p=su.getCell(r,2);p.value=text;p.font=font(o);p.alignment={wrapText:true,vertical:'top'};su.getRow(r).height=Math.max(16,15*lines(text,W));r++};
+  para(insight.headline||'',{bold:true,size:11});r++;
+  [['What to change','actions'],['What drives repeat calls','repeatDrivers'],['Patterns','patterns'],['Watch list: may call back in 1–7 days','watch']].forEach(([t,k])=>{
+   if(!insight[k]?.length)return;para(t,{bold:true,color:{argb:RED}});insight[k].forEach((x,i)=>para(`${i+1}.  ${typeof x==='string'?x:JSON.stringify(x)}`));r++})}
+ su.pageSetup={orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0};
+
+ /* Calls sheets */
+ const G=[['Call','FFE9E9EE',[['Date',12,x=>dateCell(x.date),'dd mmm yyyy'],['Call ID',12,x=>x.callRef],['Customer ID',12,x=>x.customerId||''],['Category',18,x=>cat(x)]]],
+  ['Reasons','FFE3EEF8',[['First call reason',30,x=>x.firstReason||''],['Second call reason',30,x=>x.secondReason||''],['Days to call back',10,x=>days(x)===''?'':Number(days(x))]]],
+  ['TRUST','FF1D1D1F',[...PILLARS.map(([k,l])=>[l,13,x=>x.trust?.[k]?.r||'']),['TRUST score (/5)',10,x=>score(x),'0.0']]],
+  ['Outcome','FFEFEFF2',[['CSAT',12,x=>x.csat||''],['End tone',13,x=>x.endTone||''],['Transferred to',15,x=>x.escalatedTo||''],['Agent actions & promises',40,x=>x.actions||'']]],
+  ['Why it failed','FFFDE5E5',[['Failure type',14,x=>ftype(x)],['Root cause',36,x=>x.ai?.rootCause||''],['Fix owner',12,x=>owner(x)],['Why they came back',18,x=>x.ai?.returnReason||''],['Repeat-call risk',11,x=>risk(x)],['Risk reason',32,x=>x.ai?.riskWhy||'']]],
+  ['Notes','FFEFEFF2',[['Call note',42,x=>x.ai?.note||''],['How the first call led here',38,x=>x.ai?.linkNote||'']]],
+  ['What would have been better','FFFFF3C4',[['Your view',38,x=>x.better||''],['Claude’s analysis & advice',46,x=>advice(x)],['For later customers',38,x=>x.ai?.recommendation||'']]]];
+ const cols=G.flatMap(([g,col,cs])=>cs.map(cc=>({g,col,h:cc[0],w:cc[1],f:cc[2],fmt:cc[3]})));
+ const callsSheet=(name,list,tab)=>{
+  const ws=wb.addWorksheet(name,{views:[{state:'frozen',xSplit:2,ySplit:2,showGridLines:false}],properties:{tabColor:{argb:tab}}});
+  ws.columns=cols.map(x=>({width:x.w}));
+  let ci=1;G.forEach(([g,col,cs])=>{const a=ci,b=ci+cs.length-1;if(b>a)ws.mergeCells(1,a,1,b);const x=ws.getCell(1,a);x.value=g;x.fill=fill(col);
+   x.font=font({bold:true,color:{argb:col==='FF1D1D1F'?WHITE:INK}});x.alignment={horizontal:'center',vertical:'middle'};for(let k=a;k<=b;k++){ws.getCell(1,k).fill=fill(col);ws.getCell(1,k).border=box}ci=b+1});
+  ws.getRow(1).height=20;
+  const hr=ws.getRow(2);cols.forEach((x,i)=>{const h=hr.getCell(i+1);h.value=x.h;h.font=font({bold:true,color:{argb:WHITE}});h.fill=fill(RED);h.border=box;h.alignment={vertical:'middle',horizontal:'center',wrapText:true}});hr.height=32;
+  list.forEach((x,ri)=>{const row=ws.getRow(ri+3);let hl=1;
+   cols.forEach((cc,i)=>{const v=cc.f(x);const cell=row.getCell(i+1);cell.value=v;if(cc.fmt)cell.numFmt=cc.fmt;cell.font=font();cell.border=box;
+    cell.alignment={vertical:'top',wrapText:cc.w>=18,horizontal:cc.w<18?'center':'left'};
+    if(ri%2)cell.fill=fill('FFFAFAFC');
+    if(typeof v==='string'&&TONE[v]){cell.fill=fill(TONE[v][0]);cell.font=font({bold:true,color:{argb:TONE[v][1]}})}
+    if(cc.w>=18&&typeof v==='string')hl=Math.max(hl,lines(v,cc.w))});
+   row.height=Math.min(140,Math.max(18,14*Math.min(hl,9)+4))});
+  if(list.length)ws.autoFilter={from:{row:2,column:1},to:{row:list.length+2,column:cols.length}};
+  ws.pageSetup={orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:2'};
+  return ws};
+ callsSheet('Failed calls',rows,'FF1D1D1F');
+ const hi=rows.filter(x=>risk(x)==='High');if(hi.length)callsSheet('High risk',hi,'FFB00000');
+
+ /* Fix cards */
+ if(insight?.fixCards?.length){const fx=wb.addWorksheet('Fix cards',{views:[{showGridLines:false}],properties:{tabColor:{argb:'FF11663A'}}});
+  fx.columns=[{width:2},{width:22},{width:90}];fx.pageSetup={orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0};let fr=2;
+  fx.mergeCells(fr,2,fr,3);let t=fx.getCell(fr,2);t.value='Fix cards: one ready-made fix per call reason';t.font=font({size:16,bold:true,color:{argb:WHITE}});t.fill=fill(RED);t.alignment={vertical:'middle',indent:1};fx.getRow(fr).height=30;fr+=2;
+  insight.fixCards.forEach(card=>{fx.mergeCells(fr,2,fr,3);const h=fx.getCell(fr,2);h.value=card.title;h.font=font({size:13,bold:true,color:{argb:RED}});h.border={bottom:{style:'medium',color:{argb:RED}}};fx.getRow(fr).height=22;fr++;
+   [['Fails by',card.failure],['What the agent should say',card.script],['Steps on the call',(card.checklist||[]).map((s,i)=>`${i+1}. ${s}`).join('\n')],['Self-service answer',card.faq]].forEach(([k,v])=>{
+    const a=fx.getCell(fr,2),b=fx.getCell(fr,3);a.value=k;a.font=font({bold:true});a.fill=fill(GREY);a.border=box;a.alignment={vertical:'top',wrapText:true};
+    b.value=v||'';b.font=font();b.border=box;b.alignment={vertical:'top',wrapText:true};fx.getRow(fr).height=Math.max(18,15*lines(v,90)+4);fr++});fr++})}
+ return wb.xlsx.writeBuffer()}
+
+let excelJsLoading=null;
+function loadExcelJS(){if(window.ExcelJS)return Promise.resolve(window.ExcelJS);
+ if(!excelJsLoading)excelJsLoading=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='vendor/exceljs.min.js';sc.onload=()=>window.ExcelJS?res(window.ExcelJS):rej(new Error('missing'));sc.onerror=()=>{excelJsLoading=null;rej(new Error('load'))};document.head.appendChild(sc)});
+ return excelJsLoading}
 function App(){
  const [theme,setTheme]=useState(()=>{let t=null;try{t=localStorage.getItem('cqa-theme')}catch(e){}const d=document.documentElement.dataset.theme;return t||(d==='dark'||d==='light'?d:null)||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')});
  useEffect(()=>{const el=document.documentElement;el.dataset.theme=theme;el.style.colorScheme=theme;
@@ -564,7 +648,13 @@ QUESTION: ${ask}
 DATA: ${JSON.stringify(data)}`,{modelTier:'default',cache:false,onText:({text})=>setAnswer(text)})}catch(e){setAnswer(e&&e.code==='rate_limited'?'Claude is busy right now; try again in a minute.':'The answer didn’t come back; try again.')}setAsking(false)}
 
  /* ---- export ---- */
- async function exportXLSX(){const d=dlRef.current;if(!window.XLSX){flash('The Excel writer didn’t load; use CSV instead.',true);return}
+ async function exportXLSX(){if(!S.n)return;let out;
+  try{flash('Building the Excel analysis…');const EJ=await loadExcelJS();out=await buildWorkbook(EJ,{rows:sorted,S,insight})}catch(e){return exportXLSXBasic()}
+  const name=`call-qa-analysis-${today()}.xlsx`;
+  if(isWeb()){saveBlob(name,out,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');flash('Excel analysis downloaded: Summary, Failed calls, High risk and Fix cards.');return}
+  const d=dlRef.current;if(!d){flash('Downloads aren’t available in this view. Open the tracker in a browser to save the Excel file.',true);return}
+  try{await d.save({filename:name,data:out});flash('Excel analysis saved: Summary, Failed calls, High risk and Fix cards.')}catch(e){if(e&&e.code!=='declined')flash('The Excel file couldn’t be saved here ('+(e.code||'error')+').',true);else setMsg(null)}}
+ async function exportXLSXBasic(){const d=dlRef.current;if(!window.XLSX){flash('The Excel writer didn’t load; use CSV instead.',true);return}
   const wb=XLSX.utils.book_new();const add=(name,aoa,widths)=>{const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=widths.map(w=>({wch:w}));if(aoa.length>1&&Array.isArray(aoa[0])&&aoa[0].length>2)ws['!autofilter']={ref:ws['!ref']};XLSX.utils.book_append_sheet(wb,ws,name)};
   const sum=[['Call QA analysis'],['Exported',new Date().toLocaleString()],[],['Failed calls',S.n],['Customers who called back',S.rep],['Called back (%)',S.firstN?Math.round(S.rep/S.firstN*100):0],['Average days to call back',S.avgDays==null?'':+S.avgDays.toFixed(1)],['Average TRUST score (/5)',+S.avg.toFixed(2)],['Left dissatisfied or angry (%)',S.dis],[],
    ['TRUST pillar','Missed on (% of failed calls)','No','Partial','Rated calls'],...S.pill.map(p=>[p.name,p.miss,p.no,p.pa,p.rated]),[],['Customer reaction','Calls'],...S.toneList.map(x=>[x.label,x.n]),[],['Failure type','Calls'],...S.ft.map(x=>[x.label,x.n]),[],['Owner of the fix','Failed calls'],...S.own.map(o=>[o.k,o.n])];
@@ -614,7 +704,7 @@ DATA: ${JSON.stringify(data)}`,{modelTier:'default',cache:false,onText:({text})=
   </div>
   <div class="pillars" aria-label="How often each TRUST pillar was missed">${S.pill.map(p=>html`<div class="pl" key=${p.k}><strong>${p.rated?p.miss+'%':'–'}</strong> missed · ${p.name}<div class="tr"><i style=${{width:p.miss+'%'}}></i></div></div>`)}</div>
  </div></header>
- <nav class="nav scroll" aria-label="Sections"><a href="#add">Add data</a><a href="#failed">Why calls failed</a><a href="#flow">Reason flow</a><a href="#fixes">Findings & fix cards</a><a href="#ask">Ask your data</a><a href="#calls">Calls & notes</a></nav>
+ <nav class="nav scroll" aria-label="Sections"><a href="#add">Add data</a><a href="#failed">Why calls failed</a><a href="#fixes">Findings & fix cards</a><a href="#ask">Ask your data</a><a href="#calls">Calls & notes</a></nav>
 
  <section class="band" id="add"><div class="wrap">
   <div class="sec-h"><div><h2>Add data</h2><p>Failed calls only. Use the Excel template, call records, or both: either one is enough on its own.</p></div></div>
@@ -675,11 +765,6 @@ DATA: ${JSON.stringify(data)}`,{modelTier:'default',cache:false,onText:({text})=
   </div>`:html`<div class="box"><p class="hint" style=${{margin:0}}>No calls yet. Upload your sheet or call records above.</p></div>`}
  </div></section>
 
- <section class="band" id="flow" style=${{paddingTop:0}}><div class="wrap"><div class="box">
-  <h3>First call reason → second call</h3><p class="cap">Left: why customers first called. Right: whether they called again, and why. Band width = number of customers.</p>
-  ${S.flows.length?html`<${Flow} links=${S.flows}/>`:html`<p class="hint">Needs calls with a first call reason.</p>`}
-  <div class="legend" style=${{marginTop:'8px'}}>${['No call back','Issue still not fixed','Promise not kept','New issue from first fix','Called back'].map(k=>html`<span key=${k}><span class="dot" style=${{background:RETC[k]}}></span>${k}</span>`)}</div>
- </div></div></section>
 
  <section class="band" id="fixes" style=${{paddingTop:0}}><div class="wrap">
   <div class="sec-h"><div><h2>Findings & fix cards</h2><p>Claude’s read of all your failed calls: the main finding, what to change, and a ready-made fix per call reason.</p></div>

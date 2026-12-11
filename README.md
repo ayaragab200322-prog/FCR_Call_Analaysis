@@ -5,7 +5,6 @@ A dashboard for **failed support calls**. Upload an Excel sheet of failed calls,
 - whether customers called back, and after how many days
 - how calls failed (Unresolved, Broken promise, Wrong fix, Handoff, Tone) and who must change (Agent, Process, Product/policy)
 - which TRUST pillar broke, and how customers reacted
-- first call reason → second call flow
 - Claude's findings, fix cards, and an "Ask your data" box
 - a breakdown of every call with first and second call notes and a recommendation
 - Excel and CSV export, backup and restore, and light and dark themes
@@ -19,6 +18,7 @@ A dashboard for **failed support calls**. Upload an Excel sheet of failed calls,
 | `templates/failed-calls-template.xlsx` | The Excel input template (one row per failed call) |
 | `templates/demo-failed-calls.xlsx`, `templates/demo-call-records.txt` | 6 demo failed calls to try the upload. They are synthetic, not real customers. |
 | `vercel.json` | Function time limit and security headers |
+| `vendor/exceljs.min.js` | ExcelJS 4.4.0 (MIT licence), used to build the formatted Excel export |
 
 ## Deploy on Vercel
 
