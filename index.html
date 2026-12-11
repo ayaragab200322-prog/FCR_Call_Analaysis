@@ -534,12 +534,12 @@ function App(){
  const [stage,setStage]=useState(null);const [draft,setDraft]=useState(blank(today()));const [sheet,setSheet]=useState('');
  const [msg,setMsg]=useState(null);const [prog,setProg]=useState(null);const [sel,setSel]=useState(null);
  const [filter,setFilter]=useState('All');const [q,setQ]=useState('');const [ask,setAsk]=useState('');const [answer,setAnswer]=useState('');const [asking,setAsking]=useState(false);
- const dbRef=useRef(null),sampleRef=useRef(null),dlRef=useRef(null),rowsRef=useRef([]);const [canAI,setCanAI]=useState(false);const [web,setWeb]=useState(false);const [confirmReset,setConfirmReset]=useState(false);
+ const dbRef=useRef(null),sampleRef=useRef(null),dlRef=useRef(null),rowsRef=useRef([]);const [canAI,setCanAI]=useState(false);const [web,setWeb]=useState(false);const [confirmReset,setConfirmReset]=useState(false);const [aiNote,setAiNote]=useState('');
  rowsRef.current=rows;const flash=(t,err)=>setMsg({t,err});
 
  useEffect(()=>{
   let local=[];try{local=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){}setRows(local);setReady(true);
-  const C=window.claude;if(!C||!C.use){setWeb(true);fetch('/api/analyze').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ai){sampleRef.current=webSample();setCanAI(true)}}).catch(()=>{});return}
+  const C=window.claude;if(!C||!C.use){setWeb(true);fetch('/api/analyze?check=1').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ai&&(!j.check||j.check.ok)){sampleRef.current=webSample();setCanAI(true)}else if(j&&j.check&&!j.check.ok)setAiNote(j.check.error||'the test call failed')}).catch(()=>{});return}
   C.use('sample').then(s=>{sampleRef.current=s;setCanAI(!!s)}).catch(()=>{});
   C.use('downloads').then(d=>{dlRef.current=d}).catch(()=>{});
   C.use('db').then(db=>{if(!db)return;dbRef.current=db;
@@ -770,7 +770,7 @@ DATA: ${JSON.stringify(data)}`,{modelTier:'default',cache:false,onText:({text})=
   <div class="sec-h"><div><h2>Findings & fix cards</h2><p>Claude’s read of all your failed calls: the main finding, what to change, and a ready-made fix per call reason.</p></div>
    ${canAI&&S.n?html`<button disabled=${!!prog} onClick=${async()=>{setProg({t:'Claude is re-reading all calls…',f:.5});await analyseAll();setProg(null)}}>Re-run findings</button>`:null}</div>
   ${insight?html`<${Findings} ins=${insight}/>${insight.fixCards?.length?html`<${FixCards} cards=${insight.fixCards}/>`:null}`
-  :html`<div class="box"><p class="hint" style=${{margin:0}}>${canAI?'Findings appear after your first import.':web?'Claude findings need the Claude analysis switched on for this website (see the README). Charts above still work.':'Findings need Claude access in this view.'}</p></div>`}
+  :html`<div class="box"><p class="hint" style=${{margin:0}}>${canAI?'Findings appear after your first import.':web?(aiNote?`Claude is connected but not active yet. Vercel says: ${aiNote}`:'Claude findings need the Claude analysis switched on for this website (see the README). Charts above still work.'):'Findings need Claude access in this view.'}</p></div>`}
  </div></section>
 
 
