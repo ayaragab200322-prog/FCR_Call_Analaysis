@@ -660,12 +660,8 @@ DATA: ${JSON.stringify(data)}`,{modelTier:'default',cache:false,onText:({text})=
   <div class="sec-h"><div><h2>Why calls failed</h2><p>Every call here is a failed call. This shows how they failed, which TRUST pillar broke, how customers reacted, and who must change.</p></div>
    ${canAI&&S.n?html`<button disabled=${!!prog} onClick=${()=>analyseCalls(rows.filter(r=>!r.ai).map(r=>r.id))}>${rows.some(r=>!r.ai)?`Analyse ${rows.filter(r=>!r.ai).length} with Claude`:'Re-run overall analysis'}</button>`:null}</div>
   ${S.n?html`<div class="grid">
-   <div class="box c4"><h3>Did they call back?</h3><p class="cap">${S.rep} of ${S.firstN} customers called again</p>
-    <div class="ringw"><${Ring} part=${S.rep} total=${S.firstN} label="called back"/><ul>
-     <li><span class="dot" style=${{background:'var(--red)'}}></span>Called back: ${S.rep}</li><li><span class="dot" style=${{background:'var(--skyd)'}}></span>No call back recorded: ${S.firstN-S.rep}</li>
-     <li>Average gap: ${S.avgDays==null?'–':S.avgDays.toFixed(1)+' days'}</li></ul></div></div>
-   <div class="box c4"><h3>How they failed</h3><p class="cap">Failure type${rows.some(r=>!r.ai)?' (from Claude, or from rules where Claude hasn’t analysed yet)':''}</p><${Bars} items=${S.ft} color="var(--red)"/></div>
-   <div class="box c4"><h3>Who must change</h3><p class="cap">Owner of the fix</p>
+   <div class="box c6"><h3>How they failed</h3><p class="cap">Failure type${rows.some(r=>!r.ai)?' (from Claude, or from rules where Claude hasn’t analysed yet)':''}</p><${Bars} items=${S.ft} color="var(--red)"/></div>
+   <div class="box c6"><h3>Who must change</h3><p class="cap">Owner of the fix</p>
     ${ownTotal?html`<div class="stack" role="img" aria-label=${S.own.map(o=>`${o.k} ${o.n}`).join(', ')}>${S.own.filter(o=>o.n).map(o=>html`<i key=${o.k} style=${{width:o.n/ownTotal*100+'%',background:o.c}} title=${`${o.k}: ${o.n}`}></i>`)}</div>
      <div class="legend">${S.own.map(o=>html`<span key=${o.k}><span class="dot" style=${{background:o.c}}></span>${o.k} · ${o.n}</span>`)}</div>`:null}
     <p class="hint">Agent = coaching and scripts · Process = team, SLA or escalation route · Product/policy = rules, billing, self-service.</p></div>
