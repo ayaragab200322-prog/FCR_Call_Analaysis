@@ -5,7 +5,7 @@ A dashboard for **failed support calls**. Upload an Excel sheet of failed calls,
 - whether customers called back, and after how many days
 - how calls failed (Unresolved, Broken promise, Wrong fix, Handoff, Tone) and who must change (Agent, Process, Product/policy)
 - which TRUST pillar broke, and how customers reacted
-- Claude's findings, fix cards, and an "Ask your data" box
+- Claude's findings and fix cards
 - a breakdown of every call with first and second call notes and a recommendation
 - Excel and CSV export, backup and restore, and light and dark themes
 
@@ -29,18 +29,18 @@ A dashboard for **failed support calls**. Upload an Excel sheet of failed calls,
 
 From then on, every push to `main` redeploys the site automatically.
 
-### Switch on Claude analysis (optional)
+### Claude analysis
 
-Without this, the site still works: charts, failure types (worked out by built-in rules), exports and backups. With it, Claude rates TRUST from call records, writes the per-call notes and recommendations, the findings and fix cards, and answers "Ask your data".
+On Vercel, Claude analysis works with no setup. `api/analyze.js` calls Claude Sonnet 5.5 through **Vercel AI Gateway**, signing in with the deployment's own OIDC token, so no API key is stored anywhere. Usage is billed to the Vercel team's AI Gateway credits (roughly one to two US cents per analysed call).
 
-1. Create an API key at [console.anthropic.com](https://console.anthropic.com). Usage is billed to that account.
-2. In Vercel, open **Project → Settings → Environment Variables** and add:
-   - `ANTHROPIC_API_KEY`: your key.
-   - `ACCESS_CODE` (recommended): any code you choose. People enter it once in their browser before Claude analysis runs, so strangers with the link can't use your key.
-   - `ANTHROPIC_MODEL` (optional): defaults to `claude-sonnet-5-5`.
-3. Go to **Deployments**, open the latest one, choose **⋯ → Redeploy**, and wait for it to finish.
+Claude rates TRUST from call records, writes the per-call notes and advice, and builds the findings and fix cards. Without it, the site still works: charts, failure types from built-in rules, exports and backups.
 
-The key stays on Vercel's server and is never sent to the browser.
+To check the connection, open `/api/analyze?check=1`. It makes one tiny test call and reports whether it worked.
+
+Optional environment variables (Vercel → Project → Settings → Environment Variables, then redeploy):
+- `ACCESS_CODE` (recommended): a code people enter once in their browser before analysis runs, so strangers with the link can't spend the credits.
+- `AI_GATEWAY_MODEL`: another model, for example `anthropic/claude-haiku-5.5` for cheaper runs.
+- `ANTHROPIC_API_KEY`: use your own Anthropic account instead of the gateway.
 
 ## Where data is kept
 

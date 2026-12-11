@@ -704,7 +704,7 @@ DATA: ${JSON.stringify(data)}`,{modelTier:'default',cache:false,onText:({text})=
   </div>
   <div class="pillars" aria-label="How often each TRUST pillar was missed">${S.pill.map(p=>html`<div class="pl" key=${p.k}><strong>${p.rated?p.miss+'%':'–'}</strong> missed · ${p.name}<div class="tr"><i style=${{width:p.miss+'%'}}></i></div></div>`)}</div>
  </div></header>
- <nav class="nav scroll" aria-label="Sections"><a href="#add">Add data</a><a href="#failed">Why calls failed</a><a href="#fixes">Findings & fix cards</a><a href="#ask">Ask your data</a><a href="#calls">Calls & notes</a></nav>
+ <nav class="nav scroll" aria-label="Sections"><a href="#add">Add data</a><a href="#failed">Why calls failed</a><a href="#fixes">Findings & fix cards</a><a href="#calls">Calls & notes</a></nav>
 
  <section class="band" id="add"><div class="wrap">
   <div class="sec-h"><div><h2>Add data</h2><p>Failed calls only. Use the Excel template, call records, or both: either one is enough on its own.</p></div></div>
@@ -773,12 +773,6 @@ DATA: ${JSON.stringify(data)}`,{modelTier:'default',cache:false,onText:({text})=
   :html`<div class="box"><p class="hint" style=${{margin:0}}>${canAI?'Findings appear after your first import.':web?'Claude findings need the Claude analysis switched on for this website (see the README). Charts above still work.':'Findings need Claude access in this view.'}</p></div>`}
  </div></section>
 
- <section class="band" id="ask" style=${{paddingTop:0}}><div class="wrap">
-  <div class="sec-h"><div><h2>Ask your data</h2><p>Ask anything about these calls; Claude answers from the tracker only.</p></div></div>
-  ${canAI?html`<form class="ask" onSubmit=${doAsk}><input class="search" style=${{width:'100%'}} aria-label="Question" placeholder="e.g. Why did refund calls fail? Which promises are most often broken?" value=${ask} onInput=${e=>setAsk(e.target.value)}/><button class="pri" disabled=${asking||!ask.trim()||!S.n}>${asking?'Thinking…':'Ask'}</button></form>
-   <div class="quick" style=${{marginTop:'10px'}}>${['Why did repeat calls happen?','Which pillar should we coach first?','Which customers should we call back today?'].map(x=>html`<button key=${x} type="button" onClick=${()=>setAsk(x)}>${x}</button>`)}</div>
-   ${answer&&html`<div class="answer" aria-live="polite">${answer}</div>`}`:html`<div class="box"><p class="hint" style=${{margin:0}}>${web?'Needs the Claude analysis switched on for this website (see the README).':'Needs Claude access in this view.'}</p></div>`}
- </div></section>
 
  <section class="band" id="calls" style=${{paddingTop:0}}><div class="wrap">
   <div class="sec-h"><div><h2>Calls & notes</h2><p>Every call with Claude’s note, how the first call led to the second, and the recommendation. Tap a call to open it.</p></div>

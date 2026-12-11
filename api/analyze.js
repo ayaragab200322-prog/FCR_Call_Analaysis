@@ -1,8 +1,14 @@
 // Vercel serverless function: sends one analysis prompt to Claude and returns the text.
-// Environment variables (Vercel → Project → Settings → Environment Variables):
-//   ANTHROPIC_API_KEY  required for Claude analysis (from console.anthropic.com)
-//   ACCESS_CODE        optional but recommended: a team code people type once in the browser
-//   ANTHROPIC_MODEL    optional, defaults to claude-sonnet-5-5
+//
+// How it reaches Claude (first match wins):
+//   1. ANTHROPIC_API_KEY set     → Anthropic API directly (billed to that Anthropic account)
+//   2. AI_GATEWAY_API_KEY set    → Vercel AI Gateway with that key
+//   3. otherwise, on Vercel      → Vercel AI Gateway with the deployment's own OIDC token
+//                                  (no key needed; billed to the Vercel team's AI Gateway credits)
+// Optional environment variables:
+//   ACCESS_CODE       a team code people type once in the browser before analysis runs
+//   ANTHROPIC_MODEL   model for option 1 (default claude-sonnet-5-5)
+//   AI_GATEWAY_MODEL  model for options 2 and 3 (default anthropic/claude-sonnet-5.5)
 import { timingSafeEqual } from 'node:crypto';
 
 const same = (a, b) => {
@@ -10,13 +16,55 @@ const same = (a, b) => {
   return x.length === y.length && timingSafeEqual(x, y);
 };
 
+function provider(req) {
+  if (process.env.ANTHROPIC_API_KEY) {
+    return {
+      name: 'anthropic',
+      url: 'https://api.anthropic.com/v1/messages',
+      headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY },
+      model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5',
+    };
+  }
+  const token = process.env.AI_GATEWAY_API_KEY || req.headers['x-vercel-oidc-token'] || process.env.VERCEL_OIDC_TOKEN;
+  if (token) {
+    return {
+      name: 'gateway',
+      url: 'https://ai-gateway.vercel.sh/v1/messages',
+      headers: { authorization: `Bearer ${token}` },
+      model: process.env.AI_GATEWAY_MODEL || 'anthropic/claude-sonnet-5.5',
+    };
+  }
+  return null;
+}
+
+async function ask(p, prompt, maxTokens) {
+  const r = await fetch(p.url, {
+    method: 'POST',
+    headers: { ...p.headers, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: p.model, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }] }),
+  });
+  const j = await r.json().catch(() => ({}));
+  const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+  return { status: r.status, ok: r.ok, text, error: (j.error && (j.error.message || j.error.type)) || '' };
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  const key = process.env.ANTHROPIC_API_KEY;
+  const p = provider(req);
   const code = process.env.ACCESS_CODE;
 
   if (req.method === 'GET') {
-    res.status(200).json({ ai: Boolean(key), locked: Boolean(code) });
+    const info = { ai: Boolean(p), locked: Boolean(code), via: p ? p.name : null };
+    // ?check=1 makes one tiny test call so the setup can be verified end to end
+    if (p && req.query && req.query.check) {
+      try {
+        const t = await ask(p, 'Reply with the single word: ok', 5);
+        info.check = { ok: t.ok, status: t.status, error: t.ok ? '' : t.error.slice(0, 300) };
+      } catch {
+        info.check = { ok: false, status: 0, error: 'network_error' };
+      }
+    }
+    res.status(200).json(info);
     return;
   }
   if (req.method !== 'POST') {
@@ -24,7 +72,7 @@ export default async function handler(req, res) {
     res.status(405).json({ error: 'method_not_allowed' });
     return;
   }
-  if (!key) {
+  if (!p) {
     res.status(503).json({ error: 'not_configured' });
     return;
   }
@@ -42,24 +90,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5',
-        max_tokens: 4000,
-        messages: [{ role: 'user', content: prompt }],
-      }),
-    });
-    if (r.status === 429) { res.status(429).json({ error: 'rate_limited' }); return; }
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      res.status(502).json({ error: (j.error && j.error.message) || 'upstream_error' });
-      return;
-    }
-    const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
-    res.status(200).json({ text });
-  } catch (e) {
+    const t = await ask(p, prompt, 4000);
+    if (t.status === 429) { res.status(429).json({ error: 'rate_limited' }); return; }
+    if (!t.ok) { res.status(502).json({ error: t.error || 'upstream_error' }); return; }
+    res.status(200).json({ text: t.text });
+  } catch {
     res.status(502).json({ error: 'network_error' });
   }
 }
